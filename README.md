@@ -7,6 +7,21 @@ web app in 3D. Everything runs on **Cloudflare Workers** (the free plan is enoug
 This is a hobby project made for one person: one passcode, one Discord server, one set of habits. To use it, you
 run your own copy. Current version: **1.7** (see [CHANGELOG.md](CHANGELOG.md)).
 
+![The Today page: Teto in 3D on a pinboard, next to a notebook page with today's habits](docs/images/today-light.png)
+
+<details>
+<summary>More pictures: dark mode, progress, and on a phone</summary>
+
+![The Today page in dark mode, as a chalkboard](docs/images/today-dark.png)
+
+![The Progress page, with a line for how many habits were done each week](docs/images/progress.png)
+
+<img src="docs/images/phone.png" width="300" alt="The Today page on a phone">
+
+</details>
+
+The habits in these pictures are made up. Teto in 3D is [step 5](#step-5-teto-in-3d-optional); her model is by Jomo.
+
 ## What she does
 
 - **Reminders on Discord** at each habit's time, and a grumpier second one if you ignore it.
