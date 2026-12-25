@@ -1,11 +1,13 @@
 # Maid Teto
 
-A personal habit tracker with a tsundere maid persona (since Teto is tsundere canonically). Maid Teto reminds you about your daily habits on Discord, tracks
-your streaks, keeps your reading log and money tracker in Notion, and chats in character. She also stands in the
-web app in 3D. Everything runs on **Cloudflare Workers** (the free plan is enough), so it works with your PC off.
+A personal habit tracker with a tsundere maid persona (since Teto is tsundere canonically). Maid Teto messages you on Discord when it's time
+for a habit, and gets grumpy if you ignore her. She counts your streaks, writes down what you read and spend in Notion, and you can chat with her.
+In the web app she stands next to your list in 3D.
 
-This is a hobby project made for one person: one passcode, one Discord server, one set of habits. To use it, you
-run your own copy. Current version: **1.7** (see [CHANGELOG.md](CHANGELOG.md)).
+She runs on **Cloudflare Workers**, and the free plan is enough. Your PC can be off.
+
+This is a hobby project for one person, so there's one passcode, one Discord server and one set of habits. To use it, you
+run your own copy. The current version is **1.7** (see [CHANGELOG.md](CHANGELOG.md)).
 
 ![The Today page: Teto in 3D on a pinboard, next to a notebook page with today's habits](docs/images/today-light.png)
 
@@ -20,21 +22,21 @@ run your own copy. Current version: **1.7** (see [CHANGELOG.md](CHANGELOG.md)).
 
 </details>
 
-The habits in these pictures are made up. Teto in 3D is [step 5](#step-5-teto-in-3d-optional); her model is by Jomo.
+The habits in these pictures are made up. The 3D model is by Jomo, and [step 5](#step-5-teto-in-3d-optional) shows how to add her.
 
 ## What she does
 
-- **Reminders on Discord** at each habit's time, and a grumpier second one if you ignore it.
-- **Morning check-in:** a morning brief, then nags until you press "I'm awake". Your wake-up times are kept.
-- **Web app** you can install on your phone: Today, Month, Progress, Modes and Habits, in a study journal look.
-- **Chat** in the web app and in Discord. She can tick habits, set reminders and log money.
-- **Memory:** she remembers facts about you, and tidies them at night in a "dream".
-- **Modes:** a Study timer with breaks, and Reading mode, which saves what you read.
-- **3D Teto** who moves the way you describe ("touch your nose, then clap twice").
+- She reminds you on Discord at each habit's time. Ignore her and you get a second, grumpier message.
+- In the morning she sends a short brief and keeps nagging until you press "I'm awake". She keeps track of when you woke up.
+- The web app has pages for Today, Month, Progress, Modes and Habits, and looks like a study journal. You can install it on your phone.
+- You can chat with her there or in Discord. Tell her you finished something and she ticks it. She can also set reminders and log money.
+- She remembers facts about you, and tidies them up at night in a "dream".
+- There's a Study timer with breaks, and a Reading mode that saves what you read.
+- The 3D Teto moves the way you describe. Try "touch your nose, then clap twice".
 
 ## The steps
 
-Do steps 1 and 2 first. The others are extras: do the ones you like, in any order, and skip the rest.
+Start with steps 1 and 2. After that, pick the extras you like, in any order.
 
 | Step | What you get | |
 |---|---|---|
@@ -45,82 +47,84 @@ Do steps 1 and 2 first. The others are extras: do the ones you like, in any orde
 | [5. Teto in 3D](#step-5-teto-in-3d-optional) | Teto herself on the Today page | optional |
 | [6. Choosing her AI](#step-6-choosing-her-ai-optional) | Your own AI, like Claude or Gemini, instead of the free one | optional |
 
-You never have to change the code. Everything you set, keys included, is in one file: **`config.js`**. You make it in step 1, and each
-line in it says what it does.
+You don't have to change any code. Your settings and keys all go in one file, **`config.js`**, which you make in step 1. Each line in it
+says what it does.
 
 ## Step 1: run it on your PC
 
 These steps are for Windows.
 
-**Get these three things first**
+You need three things first:
 
-- **Node.js LTS**, from https://nodejs.org.
-- **A free Cloudflare account**, from https://dash.cloudflare.com/sign-up.
-- **A Discord webhook link**, so she can send you messages. In your own Discord server: Server Settings > Integrations >
+- Node.js LTS, from https://nodejs.org.
+- A free Cloudflare account, from https://dash.cloudflare.com/sign-up.
+- A Discord webhook link, so she can send you messages. In your own Discord server: Server Settings > Integrations >
   Webhooks > New Webhook, pick a channel, then **Copy Webhook URL**.
 
-**Then set it up**
+Then set it up:
 
 1. **Get the code.** On the GitHub page, press **Code** > **Download ZIP**, and unzip it.
 2. **Open a Command Prompt in the folder.** Open the unzipped folder in File Explorer (the one with `package.json` in it), click
    the address bar, type `cmd` and press Enter.
-3. **Install the tools.** You do this once, and it takes about a minute:
+3. **Install the tools.** This takes about a minute, and you only do it once:
    ```
    npm install
    ```
-4. **Make your settings file.** This copies the example, and the copy is yours to fill in:
+4. **Make your settings file.** These commands copy the example and open your copy:
    ```
    copy config.example.js config.js
    notepad config.js
    ```
-   Fill in these two between the quotes, then save. The rest can wait.
+   For now you only need these two. Type them between the quotes, then save.
    - `passcode`: make one up, 8 characters or more (12 is safer). You type it to open the app.
    - `webhookLink`: the link you copied from Discord.
-5. **Log in to Cloudflare.** You do this once. It opens your browser, where you approve it:
+5. **Log in to Cloudflare.** Your browser opens and asks you to approve it. This is also a one-time step:
    ```
    npx wrangler login
    ```
-   Nothing new shows up in your Cloudflare dashboard yet. This only lets your PC use your account, because her free AI runs there.
+   You won't see anything new in your Cloudflare dashboard yet. Your PC needs the account because her free AI runs there.
 6. **Start it:**
    ```
    npm run dev
    ```
    When you see `Ready on http://127.0.0.1:8787`, open **http://localhost:8787** in your browser and enter your passcode.
 
-**The window stays busy, and that's normal.** The app runs for as long as that window is open. For other commands, open a second Command
+The window stays busy because the app runs for as long as it's open. For other commands, open a second Command
 Prompt in the same folder. To stop the app, press `x` or `Ctrl + C`.
 
-**Try it**
+Now try it. Add a few habits in the Habits tab, and tick one on the Today page. Then click **Send a test to Discord** in the Habits tab.
+A message should appear in your channel within seconds.
 
-- **Habits:** add a few in the Habits tab, and tick one on the Today page.
-- **Discord:** in the Habits tab, click **Send a test to Discord**. A message should appear in your channel within seconds.
-- **A reminder:** on your PC, reminders don't go out by themselves. To try one, set a habit's time to the current minute, and run this in a second Command Prompt:
-  ```
-  curl.exe "http://localhost:8787/__scheduled?cron=*+*+*+*+*"
-  ```
+Reminders don't go out by themselves while the app runs on your PC. To try one, set a habit's time to the current minute, and run this in a second
+Command Prompt:
 
-After a change in `config.js`, stop the app and start it again.
+```
+curl.exe "http://localhost:8787/__scheduled?cron=*+*+*+*+*"
+```
+
+If you change something in `config.js`, stop the app and start it again.
 
 ## Step 2: put it online
 
-1. **Choose your address.** It will be `https://maid-teto.<you>.workers.dev`. The first part is `name` in `config.js`, so change it now if you
-   want another one. The `<you>` part belongs to your Cloudflare account, and all your apps there share it.
+1. **Choose your address.** It will be `https://maid-teto.<you>.workers.dev`. The first part comes from `name` in `config.js`, so change it now if you
+   want another one. The `<you>` part belongs to your Cloudflare account and is the same for all your apps there.
 2. **Send it up:**
    ```
    npm run deploy
    ```
-   It makes your storage, sends your keys to Cloudflare as secrets, and fills in `url` and `storageId` in `config.js`. At the end it shows your address.
+   This makes your storage, sends your keys to Cloudflare as secrets, and fills in `url` and `storageId` in `config.js`. Your address is at the end
+   of the output.
 3. **Open your address** on your phone and PC. A brand-new address can take a few minutes to work. In Chrome, choose **Install app** or
    **Add to Home screen**.
 
-Your habits from step 1 stay on your PC, so add them again online. From now on reminders go out by themselves, also with your PC off.
+The habits you added in step 1 stay on your PC, so add them again online. Reminders now go out by themselves, even with your PC off.
 
-**After every change in `config.js`,** run `npm run deploy` again.
+Run `npm run deploy` again after every change in `config.js`.
 
 ## Step 3: Discord bot (optional)
 
-With a bot, reminders get **✅ Done** and **⏰ Snooze** buttons, and you can type commands in Discord. She only listens to you.
-Do step 2 first, because Discord needs your online address.
+The bot adds **✅ Done** and **⏰ Snooze** buttons to your reminders, and commands you can type in Discord. She only listens to you.
+Discord needs your online address, so do step 2 first.
 
 1. **Create the bot.** Go to https://discord.com/developers/applications, click **New Application**,
    name it (for example `Maid Teto`) and accept.
@@ -134,10 +138,10 @@ Do step 2 first, because Discord needs your online address.
    ```
    https://discord.com/oauth2/authorize?client_id=APP_ID&scope=bot+applications.commands&permissions=150528
    ```
-   (That asks for: see the channel, send messages, embed links, mention @everyone.)
+   The link asks for permission to see the channel, send messages, embed links and mention @everyone.
 3. **Copy two ids.** In Discord, Settings > Advanced > turn on **Developer Mode**. Right-click the channel for the reminders >
    **Copy Channel ID**, for `channelId`. Right-click your own name > **Copy User ID**, for `userId`: she only listens to that person.
-4. **Send it all up,** and tell Discord about the slash commands:
+4. **Put it online,** and tell Discord about the slash commands:
    ```
    npm run deploy
    npm run register
@@ -148,10 +152,10 @@ Do step 2 first, because Discord needs your online address.
    https://maid-teto.<you>.workers.dev/discord
    ```
    Discord tests the address when you save. If it says it couldn't verify it, check `publicKey`.
-6. **Try it:** type `/today` in your server. From now on reminders come from the bot, with buttons.
+6. **Try it:** type `/today` in your server. Reminders now come from the bot, with buttons.
 
-Only you see her answers about money. Want your `/teto` chats private too? Set `privateChat` to `true`.
-Without the bot values she goes back to the webhook (no buttons).
+Only you see her answers about money. To make your `/teto` chats private too, set `privateChat` to `true`.
+If you take the bot values out again, she goes back to the webhook, without buttons.
 
 ## Step 4: Notion (optional)
 
@@ -162,20 +166,20 @@ With Notion, Teto keeps your money tracker (`/spend`, `/earn`, `/money`) and sav
    name it `Maid Teto`, pick your workspace, type **Internal**, and save. On its **Configuration** tab, copy the
    **Internal Integration Secret** (starts with `ntn_`) into `notionToken` in `config.js`. It's a password: never paste it in a chat.
 3. **Let it see only that page.** Open your page, click **⋯** (top right) > **Connections**, and add `Maid Teto`.
-   What's inside that page is included, and nothing else in your Notion is.
+   She can see everything inside that page, and nothing else in your Notion.
 4. **Let Teto make the databases.** First put your currencies in `Money` and your categories in `Categories`. Then run this and
    paste the link of your page (in Notion: **Share** > **Copy link**):
    ```
    npm run notion-setup
    ```
-   It makes a money tracker for each currency and a Reading Log, with these views, and fills in their ids in `config.js`:
-   **By Month** and **Spending by Category** for money, **Journal** and **Books** for reading.
-   Added a currency later? Run it again: it only makes the missing ones.
+   You get a money tracker for each currency, with the views **By Month** and **Spending by Category**, and a Reading Log with the views
+   **Journal** and **Books**. Their ids are filled in for you in `config.js`.
+   If you add a currency later, run it again. It only makes the missing ones.
 5. **Put it online:**
    ```
    npm run deploy
    ```
-   With the Discord bot, also run `npm run register`, so `/spend` offers your currencies and categories. Do that each time you change them.
+   With the Discord bot, also run `npm run register`, so `/spend` offers your currencies and categories. Run it again whenever you change them.
 6. **Try it.** In the web app, tell her "spent 45 on lunch", or start Reading in the Modes tab. With the Discord bot
    (step 3), use `/spend amount:50k item:nasi goreng currency:IDR` and then `/money`.
    Amounts can be `45`, `50k`, `20rb`, `1,5jt`, `1.250.000`, or even words like `dua puluh ribu`.
@@ -183,8 +187,9 @@ With Notion, Teto keeps your money tracker (`/spend`, `/earn`, `/money`) and sav
 
 If Notion says it can't see the database, check number 3 above.
 
-You can rename the databases and add your own columns, but keep the names of the columns she made. Don't want one of the databases?
-Delete it in Notion, and set `useReading` to `false` or remove that currency's line.
+You can rename the databases and add your own columns, but keep the names of the columns she made. If you don't want one of the databases,
+delete it in Notion, and set `useReading` to `false` or remove that currency's line.
+
 To use databases you already have, give them these columns and put their ids in `config.js` yourself (in the
 database's settings: **Manage data sources** > **⋯** > **Copy data source ID**):
 
@@ -195,8 +200,8 @@ database's settings: **Manage data sources** > **⋯** > **Copy data source ID**
 
 ## Step 5: Teto in 3D (optional)
 
-Her 3D model was made by Jomo (Jomomonogm), and it isn't ours to share, so you download it from the maker's page. You don't have to build or
-change anything: it's one download and one command. The app works without it.
+Jomo (Jomomonogm) made the 3D model. It can't be shared here, so you download it from the maker's page and add it with one command.
+The app also works without it.
 
 1. **Download the model** from https://bowlroll.net/file/303921 (press **Download**), and read the `readme.txt` that comes with it.
 2. **Unpack it into a new folder called `teto-model`** inside this folder. It may be a few folders deep, as long as the file `Kasane Teto SV.pmx` is in there.
@@ -211,12 +216,12 @@ change anything: it's one download and one command. The app works without it.
    ```
 4. **Refresh the app.** She stands on the Today page. Online it can take a minute.
 
-The model goes into your own storage, where only your passcode opens it. Git leaves the `teto-model` folder out.
+The model goes into your own storage, behind your passcode. Git leaves the `teto-model` folder out.
 
 ## Step 6: choosing her AI (optional)
 
-Without any key, Teto uses the free Cloudflare models in `FreeAI`, up to Cloudflare's free daily limit. To use your own, fill in its line in `AI`. She tries them from
-top to bottom, then the free ones. A line without a key is skipped.
+Without a key, Teto uses the free Cloudflare models in `FreeAI`, up to Cloudflare's free daily limit. To use another AI, fill in its line in `AI`.
+She tries that list from top to bottom and then the free models, and skips every line without a key.
 
 ```js
 { provider: "gemini", model: "<model id>", key: "<your key>", pictures: true },
@@ -231,29 +236,29 @@ top to bottom, then the free ones. A line without a key is skipped.
 
 Your chats and Teto's memories about you are sent to the AI you choose, so pick one you trust.
 
-**`AI` or `FreeAI`?** `FreeAI` only takes Cloudflare's own models (their names start with `@cf/`). Everything else goes in `AI`,
-also an AI on your own PC.
+`FreeAI` only takes Cloudflare's own models, whose names start with `@cf/`. Everything else goes in `AI`, including an AI on your own PC.
 
-**An AI on your own PC** (Ollama, LM Studio) needs no key:
+An AI on your own PC (Ollama, LM Studio) needs no key:
 
 ```js
 { provider: "ollama", url: "http://localhost:11434/v1", model: "<name from: ollama list>", key: "", pictures: false },
 ```
 
-That works with `npm run dev`. The online app runs at Cloudflare, which can't see your PC, so there it's skipped and the next AI answers.
+That works with `npm run dev`. The online app runs at Cloudflare and can't see your PC, so it skips that line and the next AI answers.
+
 *Advanced:* to use it online too, your PC has to stay on, and you need a tunnel (like Cloudflare Tunnel) that gives your AI an `https://` address.
 **Never open a tunnel straight to Ollama:** it has no password, so anyone who finds the address could use your PC. Put something in front that
 asks for a key in the `Authorization: Bearer` header, then use the tunnel's address as `url` and that key as `key`.
 
-**Test a model first:** `npm run ai-test` gives the first AI in your list Teto's exam from your PC, with pretend data, and
-saves the answers in `claude-test-results.md`. For another one: `npm run ai-test -- <model id>`. Small models may chat well but
+You can test a model before you use it. `npm run ai-test` gives the first AI in your list Teto's exam from your PC, with pretend data, and
+saves the answers in `claude-test-results.md`. For another one, use `npm run ai-test -- <model id>`. Small models may chat well but
 forget to tick habits. `npm run model-test` compares free Cloudflare models (deploy first; it uses your free daily allowance).
 
 ## Using Teto
 
-**In the web app,** type to her on the Today page. She can tick or add habits, set reminders, log money and start a mode.
+In the web app, type to her on the Today page. She can tick or add habits, set reminders, log money and start a mode.
 
-**In Discord,** with the bot from step 3:
+In Discord, with the bot from step 3, you can use these commands:
 
 | Command | What it does |
 |---|---|
@@ -267,15 +272,13 @@ forget to tick habits. `npm run model-test` compares free Cloudflare models (dep
 | `/spend`, `/earn`, `/money` | The money tracker (step 4) |
 | `/help` | All of this, in Discord |
 
-**Good to know**
+Reminders go out at the habit's time, or up to 59 minutes later if a check was missed. If you ignore one, a grumpier one comes after
+30 minutes (`nagAfterMinutes`), unless you pressed Snooze. When everything is done you get one "all done" message, and she's quiet for the rest of the day.
 
-- Reminders go out at the habit's time. If a check is missed, up to 59 minutes after.
-- If you ignore a reminder, a grumpier one comes after 30 minutes (`nagAfterMinutes`). Pressing Snooze skips it.
-- When everything is done you get one "all done" message, and then quiet for the rest of the day.
-- If the AI is slow, broken or out of free quota, she uses a ready-made line, so a reminder is never lost.
+If the AI is slow, broken or out of free quota, she uses a ready-made line, so you still get the reminder.
 
-**Make her your own.** Her language and your own rules are under `Teto` in `config.js`, like `language: "Indonesian"` or `extraRules: ["Never use emojis"]`.
-If you like changing code: her personality is in `src/persona.js`, and her ready-made lines are `LINES` in `src/messages.js`.
+You can change her language and give her your own rules under `Teto` in `config.js`, like `language: "Indonesian"` or `extraRules: ["Never use emojis"]`.
+If you like changing code, her personality is in `src/persona.js`, and her ready-made lines are `LINES` in `src/messages.js`.
 
 ## Backups, updates and going back
 
@@ -300,7 +303,7 @@ For her memory, use `memory` instead of `restore`, and `backup-memory.json`.
 **Update to a newer version.** Make a backup, download the new version into a new folder, and copy your `config.js` into it. Then run `npm install` and
 `npm run deploy`. Your habits stay, because they're in your storage at Cloudflare. If you use the bot, also run `npm run register`.
 
-**An update broke something?** This puts the version before it back online, and leaves your habits as they are:
+**If an update broke something,** this puts the version before it back online and leaves your habits as they are:
 
 ```
 npx wrangler rollback
@@ -308,7 +311,7 @@ npx wrangler rollback
 
 It can't go back to a version from before 26 December 2026, because the way your habits are saved changed then.
 
-**Remove Teto.** `npx wrangler delete` takes the app offline. Your habits are still in your storage then: to delete those too, open
+**Remove Teto.** `npx wrangler delete` takes the app offline. Your habits stay in your storage. To delete those too, open
 **Storage & databases** > **KV** in the Cloudflare dashboard, and delete the one that ends in `-habits`.
 
 ## When something doesn't work
@@ -330,19 +333,19 @@ It can't go back to a version from before 26 December 2026, because the way your
 
 ## Keeping it safe
 
-`config.js` is private. Git leaves it out, and it's never part of the app that goes online: your keys go to Cloudflare as *secrets*, which
-nobody can read back. The scripts make two more private files from it, `wrangler.jsonc` and `.dev.vars`. Don't change those, they're made again each time.
+`config.js` is private. Git leaves it out, and it's never part of the app that goes online. Your keys go to Cloudflare as *secrets*, which
+nobody can read back. The scripts make two more private files from it, `wrangler.jsonc` and `.dev.vars`. Don't edit those, because they're made again each time.
 
-- **Never share `config.js`**, or `.dev.vars` and `wrangler.jsonc`, which are made from it. Think of backups, screenshots, and chats with an AI too.
-- **Putting your copy on GitHub?** Use Git, not drag and drop on the website, because only Git leaves your private files out. Your commits are
-  checked too: one with a key, a backup, a copy of `config.js`, the 3D model or an email address in it is stopped. `npm run check` looks through
+- **Never share `config.js`, `.dev.vars` or `wrangler.jsonc`.** That includes backups, screenshots and chats with an AI.
+- If you put your copy on GitHub, use Git and not drag and drop on the website. Only Git leaves your private files out. It also checks your
+  commits, and stops one with a key, a backup, a copy of `config.js`, the 3D model or an email address in it. `npm run check` looks through
   everything. It knows many kinds of keys, but not all of them, so look at what you share yourself too.
-- **Your email address** is in every commit you make. To hide it, turn on **Keep my email addresses private** at https://github.com/settings/emails
-- **A key got out?** Make a new one on that website (Discord: **Reset Token**, or delete the webhook), put it in `config.js` and run `npm run deploy`.
+- Every commit you make has your email address in it. To hide it, turn on **Keep my email addresses private** at https://github.com/settings/emails
+- If a key got out, make a new one on that website (Discord: **Reset Token**, or delete the webhook), put it in `config.js` and run `npm run deploy`.
   Deleting the file or the message isn't enough.
-- **Lost a phone?** Change `passcode` and run `npm run deploy`. That logs out every device. To leave one device, use **Log out** on the Habits tab.
+- If you lost a phone, change `passcode` and run `npm run deploy`. That logs out every device. To leave one device, use **Log out** on the Habits tab.
 - The app allows five passcode tries a minute, and it never keeps the passcode on your device.
-- Your habits, chats and memories are in your own Cloudflare account, so protect that account: turn on two-step login there.
+- Your habits, chats and memories are in your own Cloudflare account, so turn on two-step login there.
 - What you type to Teto goes to the AI you chose. Leave passwords and other people's private things out of it.
 
 ## For people who want to look inside
@@ -369,9 +372,9 @@ nobody can read back. The scripts make two more private files from it, `wrangler
 
 `npm test` runs the automatic checks. GitHub runs them too, after every upload.
 
-**Did you set up Teto before `config.js` existed?** Your own `wrangler.jsonc` keeps working as it is, as long as there's no `config.js`. To switch, copy
+If you set up Teto before `config.js` existed, your own `wrangler.jsonc` keeps working as it is, as long as there's no `config.js`. To switch, copy
 its values into `config.js`, then rename the old `wrangler.jsonc` and `.dev.vars`. Put your existing storage `id` in `storageId`,
-or you start with an empty app. One thing is new for everyone: the bot only listens to `DISCORD_USER_ID`, so that one has to be set.
+or you start with an empty app. The bot now only listens to `DISCORD_USER_ID`, so you have to set that one either way.
 
 ## License
 
