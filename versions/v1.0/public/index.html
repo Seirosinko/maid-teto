@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Habit Tracker</title>
+<link rel="manifest" href="/manifest.json"><meta name="theme-color" content="#2f8f46"><link rel="icon" href="/icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, encouraging, a personal tool used twice a day
+   IDEA: the paper habit chart on a fridge door, ticked with a marker
+   PICTURE: today's checklist with big hanging times, and the month grid of done/missed squares
+   COLOUR and TYPE: white paper, ink black, leaf green for done, tomato for missed; Familjen Grotesk + Inter
+   LAYOUT: one column up to 820px, tabs Today / Month / Habits, the month grid scrolls sideways on phones */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#121412);--panel:light-dark(#f3f5f1,#1c201c);--ink:light-dark(#141714,#eef1ec);--mute:light-dark(#5e675e,#9aa59a);
+--line:light-dark(#dfe4dc,#2c332c);--done:light-dark(#2f8f46,#4cc26a);--doneSoft:light-dark(#e3f4e6,#173a20);--miss:light-dark(#d9452b,#ff7259);--missSoft:light-dark(#fbe6e1,#4a1f18);--wait:light-dark(#e9ece7,#262b26)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:"Familjen Grotesk",Inter,sans-serif;line-height:1.05;margin:0}
+.wrap{max-width:820px;margin:0 auto;padding:clamp(20px,4vw,40px) max(4vw,16px) 64px}
+header{display:flex;align-items:center;gap:20px;flex-wrap:wrap;justify-content:space-between}
+h1{font-size:clamp(32px,6vw,46px);text-wrap:balance}
+.sub{color:var(--mute);margin-top:6px}
+.ring{width:92px;height:92px;flex:none;position:relative}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring b{position:absolute;inset:0;display:grid;place-items:center;font:700 22px "Familjen Grotesk",sans-serif}
+nav{display:flex;gap:6px;margin:24px 0 20px;background:var(--panel);padding:5px;border-radius:14px}
+nav a{flex:1;text-align:center;padding:11px 8px;border-radius:10px;color:var(--mute);text-decoration:none;font-weight:600;min-height:44px}
+nav a[aria-current]{background:var(--bg);color:var(--ink);box-shadow:0 1px 3px #0002}
+button,input{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 16px;cursor:pointer;font-weight:600}
+button.pri{background:var(--done);border-color:var(--done);color:#fff}
+button:focus-visible,input:focus-visible,a:focus-visible,.cell:focus-visible{outline:3px solid var(--done);outline-offset:2px}
+.banner{display:none;align-items:center;gap:12px;padding:14px 16px;border-radius:14px;background:var(--doneSoft);margin-bottom:16px;flex-wrap:wrap}
+.banner.on{display:flex}.banner p{margin:0;flex:1 1 200px}
+.list{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.row{display:grid;grid-template-columns:76px minmax(0,1fr) 52px;align-items:center;gap:12px;padding:14px 4px;border-bottom:1px solid var(--line)}
+.row .t{font:700 22px "Familjen Grotesk",sans-serif;color:var(--mute);white-space:nowrap}
+.row .n{font-size:18px;font-weight:500;overflow-wrap:anywhere}
+.row.is-done .n{text-decoration:line-through;color:var(--mute)}
+.row .st{font-size:13px;color:var(--mute)}
+.chk{width:52px;height:52px;border-radius:50%;border:2px solid var(--line);background:var(--bg);display:grid;place-items:center;padding:0}
+.chk svg{width:26px;height:26px;opacity:0}
+.is-done .chk{background:var(--done);border-color:var(--done)}.is-done .chk svg{opacity:1}
+.chk:active{transform:scale(.93)}
+@media(prefers-reduced-motion:no-preference){.chk{transition:background .2s,transform .1s}}
+.empty{padding:28px;border:2px dashed var(--line);border-radius:16px;text-align:center;color:var(--mute)}
+.empty div{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:14px}
+.mhead{display:flex;align-items:center;gap:10px;justify-content:space-between;margin-bottom:14px}
+.mhead h2{font-size:28px}
+.scroll{overflow-x:auto;padding-bottom:6px}
+table.grid{border-collapse:separate;border-spacing:3px;font-size:13px}
+.grid th{font-weight:500;color:var(--mute);text-align:center;min-width:24px}
+.grid th.hn{text-align:left;position:sticky;left:0;background:var(--bg);min-width:120px;max-width:160px;padding-right:8px;color:var(--ink);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.grid th.we{color:var(--ink)}
+.cell{width:24px;height:28px;border-radius:5px;border:0;padding:0;min-height:0;display:block;background:transparent}
+.c-done{background:var(--done)}.c-miss{background:var(--miss)}.c-wait{background:var(--wait);box-shadow:inset 0 0 0 2px var(--done)}.c-none{background:transparent;box-shadow:inset 0 0 0 1px var(--line)}
+button.cell{cursor:pointer}
+.key{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin:12px 0 24px}
+.key i{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:6px}
+.sum{display:grid;gap:12px}
+.card{background:var(--panel);border-radius:14px;padding:16px}
+.card h3{margin:0 0 6px;font-size:17px;display:flex;justify-content:space-between;gap:12px}
+.card h3 span{white-space:nowrap;font-family:"Familjen Grotesk",sans-serif;font-size:20px}
+.bar{height:8px;border-radius:4px;background:var(--wait);overflow:hidden;margin:6px 0 10px}.bar i{display:block;height:100%;background:var(--done)}
+.missed{font-size:14px;color:var(--mute)}.missed b{color:var(--miss);font-weight:600}
+form.add{display:grid;grid-template-columns:minmax(0,1fr) 150px 120px auto;gap:10px;margin-bottom:20px}
+input{min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--bg)}
+.hrow{display:grid;grid-template-columns:minmax(0,1fr) 150px 120px auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.hrow button.del{color:var(--miss)}
+.banner.ring-on{background:var(--missSoft)}
+@media(prefers-reduced-motion:no-preference){.banner.ring-on{animation:shake .5s 3}@keyframes shake{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}}
+.set{display:flex;align-items:center;gap:10px;margin-top:18px;font-size:15px}.set input{width:22px;height:22px;min-height:0}
+body.widget{background:var(--bg)}
+body.widget .wrap{padding:10px 12px 12px}
+body.widget header{-webkit-app-region:drag;app-region:drag;gap:10px;flex-wrap:nowrap;cursor:grab}
+body.widget header button{-webkit-app-region:no-drag;app-region:no-drag}
+body.widget h1{font-size:20px}body.widget .sub{font-size:13px;margin-top:2px}
+body.widget .ring{width:52px;height:52px}body.widget .ring b{font-size:14px}
+body.widget nav,body.widget #tools,body.widget #sync,body.widget .set{display:none}
+body.widget .row{grid-template-columns:48px minmax(0,1fr) 40px;padding:8px 2px;gap:8px}
+body.widget .row .t{font-size:14px}body.widget .row .n{font-size:15px}body.widget .row .st{display:none}
+body.widget .chk{width:40px;height:40px}body.widget .chk svg{width:20px;height:20px}
+body.widget .banner{padding:10px;gap:8px;font-size:14px}body.widget .banner button{padding:0 10px;min-height:36px}
+#wbar{display:none;gap:6px;-webkit-app-region:no-drag;app-region:no-drag}body.widget #wbar{display:flex}
+#wbar button{min-height:32px;padding:0 10px;font-size:13px}
+fieldset.alarm{border:1px solid var(--line);border-radius:14px;padding:6px 16px 4px;margin:26px 0 0}
+fieldset.alarm legend{font:700 18px "Familjen Grotesk",sans-serif;padding:0 6px}
+.arow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px}.arow>label{width:90px;font-weight:600}
+select{font:inherit;font-size:16px;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--bg);color:var(--ink)}
+input[type=range]{min-height:0;border:0;padding:0;width:180px;accent-color:var(--done)}input[type=file]{border:0;padding:8px 0;max-width:100%}
+.fn{font-size:14px;color:var(--mute);overflow-wrap:anywhere}#customrow[hidden]{display:none}
+body.widget .alarm{display:none}
+.note{font-size:13px;color:var(--mute);margin-top:22px}
+.tools{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px}
+input[type=time]:disabled{opacity:.35}.row .t.any{font-size:14px;line-height:1.2;white-space:normal}
+@media(max-width:600px){form.add,.hrow{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}form.add>input:first-child,.hrow .en,form.add button,.hrow .acts{grid-column:1/-1}.row{grid-template-columns:62px minmax(0,1fr) 52px}.row .t{font-size:18px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div><h1 id="title">Today</h1><div class="sub" id="sub">Loading your habits…</div></div>
+  <div class="ring" aria-hidden="true"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.5" fill="none" stroke="var(--wait)" stroke-width="4"/><circle id="arc" cx="18" cy="18" r="15.5" fill="none" stroke="var(--done)" stroke-width="4" stroke-linecap="round" stroke-dasharray="0 100" pathLength="100"/></svg><b id="pct">0</b></div>
+</header>
+<nav aria-label="Views"><a href="#today" data-v="today">Today</a><a href="#month" data-v="month">Month</a><a href="#habits" data-v="habits">Habits</a></nav>
+<div class="banner" id="banner" role="status"><p id="bannerText"></p><button class="pri" id="bannerDone">Mark done</button><button id="bannerSnooze">Snooze 10 min</button><button id="bannerClose">Dismiss</button></div>
+<form class="card" id="v-pass" hidden style="margin-bottom:16px"><h3>Enter your passcode</h3><p class="missed">This is the APP_PASSWORD you set when installing. It keeps your habits private.</p><div class="arow"><input id="passin" type="password" autocomplete="current-password" aria-label="Passcode" required><button class="pri">Unlock</button></div></form>
+<main>
+  <section id="v-today"></section>
+  <section id="v-month" hidden></section>
+  <section id="v-habits" hidden></section>
+</main>
+<div class="tools" id="tools"></div>
+<fieldset class="alarm" id="alarmset" hidden>
+  <legend>Alarm</legend>
+  <label class="set"><input type="checkbox" id="sound"> Ring an alarm sound at reminder time</label>
+  <div class="arow"><label for="tone">Ringtone</label><select id="tone">
+    <option value="chime">Chime</option><option value="digital">Digital beeps</option><option value="bell">Bell</option><option value="marimba">Marimba</option><option value="siren">Siren</option><option value="custom">My own sound file</option></select>
+    <button id="preview" type="button">Play</button></div>
+  <div class="arow" id="customrow"><label for="file">Sound file</label><input type="file" id="file" accept="audio/*"><span id="fname" class="fn">No file chosen yet</span></div>
+  <div class="arow"><label for="vol">Volume</label><input type="range" id="vol" min="0" max="100" step="5"><span id="volv" class="fn"></span></div>
+  <div class="arow"><label for="dur">Ring for</label><select id="dur"><option value="30">30 seconds</option><option value="60">1 minute</option><option value="180">3 minutes</option><option value="300">5 minutes</option></select></div>
+  <p class="note">Your own sound file is kept on this device, so pick it again on your other devices.</p>
+</fieldset>
+<p class="note" id="sync">Connecting to your server…</p>
+</div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const key=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parse=k=>{const[y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
+const MON=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const DOW=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const SAMPLE=[['Drink a glass of water','08:00'],['Walk 30 minutes','12:30'],['Study 1 hour','19:00'],['Read 20 pages','21:00']];
+const LS='habit-tracker-v1';
+let state={habits:[],done:{}};
+let view='today',monthOff=0,lastWritten='';
+try{const s=JSON.parse(localStorage.getItem(LS)||'null');if(s&&Array.isArray(s.habits))state=s}catch(e){}
+/* The clock: your server's time zone (TIMEZONE in wrangler.jsonc), not this device's, so the app and Discord agree on what "today" is */
+let TZ=localStorage.getItem(LS+'-tz')||'';
+function clockNow(){if(TZ){try{const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:TZ,year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric',second:'numeric',hourCycle:'h23'}).formatToParts(new Date()).map(x=>[x.type,Number(x.value)]));return new Date(p.year,p.month-1,p.day,p.hour,p.minute,p.second)}catch(e){}}return new Date()}
+
+const today=()=>key(clockNow());
+const sorted=()=>[...state.habits].sort((a,b)=>(a.time||'99').localeCompare(b.time||'99'));
+const isDone=(id,k)=>(state.done[k]||[]).includes(id);
+function status(h,k){const t=today();if(k<h.created||k>t)return'none';if(isDone(h.id,k))return'done';return k===t?'wait':'miss'}
+
+function toggle(id,k){
+  const list=new Set(state.done[k]||[]);list.has(id)?list.delete(id):list.add(id);
+  if(list.size)state.done[k]=[...list];else delete state.done[k];
+  save();render();updateBadge();
+}
+
+function renderHeader(){
+  const k=today(),hs=state.habits,n=hs.filter(h=>isDone(h.id,k)).length;
+  const d=clockNow();
+  $('#title').textContent=view==='month'?'Monthly record':view==='habits'?'Your habits':DOW[d.getDay()]+', '+d.getDate()+' '+MON[d.getMonth()];
+  $('#sub').textContent=hs.length?(n===hs.length?'All '+hs.length+' habits done today. Nice work.':n+' of '+hs.length+' habits done today'):'Add your first habit to begin';
+  const p=hs.length?Math.round(n/hs.length*100):0;
+  $('#arc').setAttribute('stroke-dasharray',p+' 100');$('#pct').textContent=n+'/'+hs.length;
+}
+const CHECK='<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+function renderToday(){
+  const k=today(),now=clockNow(),hm=pad(now.getHours())+':'+pad(now.getMinutes());
+  if(!state.habits.length){$('#v-today').innerHTML='<div class="empty"><p>No habits yet. Add your own on the Habits tab, or start with four examples you can edit later.</p><div><button class="pri" id="sample">Add example habits</button><button id="own">Add my own</button></div></div>';$('#sample').onclick=addSample;$('#own').onclick=()=>{location.hash='habits'};return}
+  $('#v-today').innerHTML='<ul class="list">'+sorted().map(h=>{const d=isDone(h.id,k);const late=!d&&h.time&&h.time<=hm;return`<li class="row${d?' is-done':''}"><span class="t${h.time?'':' any'}">${h.time?esc(h.time):'Any time'}</span><div><div class="n">${esc(h.name)}</div><div class="st">${d?'Done':!h.time?'Do it any time today':late?'Reminder sent, not done yet':'Coming up'}</div></div><button class="chk" data-id="${esc(h.id)}" aria-pressed="${d}" aria-label="${d?'Undo':'Mark done'}: ${esc(h.name)}">${CHECK}</button></li>`}).join('')+'</ul>';
+  for(const b of document.querySelectorAll('.chk'))b.onclick=()=>toggle(b.dataset.id,k);
+}
+function renderMonth(){
+  const base=clockNow();base.setDate(1);base.setMonth(base.getMonth()+monthOff);
+  const y=base.getFullYear(),m=base.getMonth(),days=new Date(y,m+1,0).getDate();
+  const ks=Array.from({length:days},(_,i)=>key(new Date(y,m,i+1)));
+  let html=`<div class="mhead"><button id="prev" aria-label="Previous month">‹</button><h2>${MON[m]} ${y}</h2><button id="next" aria-label="Next month" ${monthOff>=0?'disabled':''}>›</button></div>`;
+  if(!state.habits.length){$('#v-month').innerHTML=html+'<div class="empty">Your record fills in here once you add habits.</div>';bindMonth();return}
+  html+='<div class="scroll"><table class="grid"><thead><tr><th class="hn">Habit</th>'+ks.map(k=>{const d=parse(k),we=d.getDay()%6===0;return`<th class="${we?'we':''}" title="${DOW[d.getDay()]}">${d.getDate()}</th>`}).join('')+'</tr></thead><tbody>';
+  const sums=[];
+  for(const h of sorted()){
+    let done=0,count=0;const missed=[];
+    html+=`<tr><th class="hn" title="${esc(h.name)}">${esc(h.name)}</th>`+ks.map(k=>{const s=status(h,k);
+      if(s==='done'){done++;count++}if(s==='miss'){count++;missed.push(parse(k).getDate())}if(s==='wait')count++;
+      const lbl=`${esc(h.name)}, ${parse(k).getDate()} ${MON[m]}: ${s==='done'?'done':s==='miss'?'missed':s==='wait'?'today, not done yet':'not tracked'}`;
+      return s==='none'?`<td><span class="cell c-none" title="${lbl}"></span></td>`:`<td><button class="cell c-${s}" data-id="${esc(h.id)}" data-k="${k}" title="${lbl}. Click to change" aria-label="${lbl}"></button></td>`}).join('')+'</tr>';
+    sums.push({h,done,count,missed});
+  }
+  html+='</tbody></table></div><div class="key"><span><i class="c-done"></i>Done</span><span><i class="c-miss"></i>Missed</span><span><i class="c-wait"></i>Today, still open</span><span><i class="c-none"></i>Before the habit started, or future</span></div><div class="sum">';
+  html+=sums.map(({h,done,count,missed})=>{const p=count?Math.round(done/count*100):0;return`<div class="card"><h3>${esc(h.name)}<span>${p}%</span></h3><div class="bar"><i style="width:${p}%"></i></div><div class="missed">${done} of ${count} days done. ${missed.length?'Missed on <b>'+missed.map(d=>d+' '+MON[m].slice(0,3)).join(', ')+'</b>':'No missed days this month.'}</div></div>`}).join('')+'</div>';
+  html+='<p class="note">Forgot to tick something? Click any square to switch it between done and missed.</p>';
+  $('#v-month').innerHTML=html;bindMonth();
+  for(const b of document.querySelectorAll('button.cell'))b.onclick=()=>toggle(b.dataset.id,b.dataset.k);
+}
+function bindMonth(){$('#prev').onclick=()=>{monthOff--;render()};$('#next').onclick=()=>{if(monthOff<0){monthOff++;render()}}}
+function renderHabits(){
+  let html='<form class="add" id="addf"><input id="an" placeholder="New habit, e.g. Stretch 10 minutes" required maxlength="60" aria-label="Habit name"><select id="aw" aria-label="When"><option value="any">Any time today</option><option value="at" selected>At a set time</option></select><input id="at" type="time" value="09:00" aria-label="Reminder time"><button class="pri">Add habit</button></form>';
+  html+=state.habits.length?sorted().map(h=>`<div class="hrow" data-id="${esc(h.id)}"><input class="en" value="${esc(h.name)}" maxlength="60" aria-label="Name"><select class="ew" aria-label="When"><option value="any"${h.time?"":" selected"}>Any time today</option><option value="at"${h.time?" selected":""}>At a set time</option></select><input class="et" type="time" value="${esc(h.time||"09:00")}" ${h.time?"":"disabled"} aria-label="Reminder time"><div class="acts"><button class="del">Delete</button></div></div>`).join(''):'<div class="empty">No habits yet. Add one above.</div>';
+  html+='<p class="note">Each habit counts from the day you add it, so earlier days never show as missed. Deleting a habit also removes its history.</p>';
+  $('#v-habits').innerHTML=html;
+  $('#aw').onchange=e=>{$('#at').disabled=e.target.value==='any'};
+  $('#addf').onsubmit=e=>{e.preventDefault();const n=$('#an').value.trim();if(!n)return;state.habits.push({id:'h'+Date.now().toString(36),name:n,time:$('#aw').value==='any'?'':($('#at').value||'09:00'),created:today()});save();render();$('#an').focus()};
+  for(const r of document.querySelectorAll('.hrow')){
+    const h=state.habits.find(x=>x.id===r.dataset.id);
+    r.querySelector('.en').onchange=e=>{const v=e.target.value.trim();if(v){h.name=v;save();renderHeader()}};
+    const et=r.querySelector('.et');et.onchange=e=>{if(e.target.value){h.time=e.target.value;save()}};
+    r.querySelector('.ew').onchange=e=>{const any=e.target.value==='any';et.disabled=any;h.time=any?'':(et.value||'09:00');save();renderHeader()};
+    const del=r.querySelector('.del');
+    del.onclick=()=>{if(del.dataset.sure){state.habits=state.habits.filter(x=>x!==h);for(const k in state.done){state.done[k]=state.done[k].filter(i=>i!==h.id);if(!state.done[k].length)delete state.done[k]}save();render()}else{del.dataset.sure=1;del.textContent='Tap again to delete';setTimeout(()=>{if(del.isConnected){delete del.dataset.sure;del.textContent='Delete'}},4000)}};
+  }
+}
+function addSample(){const t=today();SAMPLE.forEach(([n,tm],i)=>state.habits.push({id:'h'+Date.now().toString(36)+i,name:n,time:tm,created:t}));save();render()}
+function render(){
+  for(const a of document.querySelectorAll('nav a'))a.toggleAttribute('aria-current',a.dataset.v===view);
+  for(const v of['today','month','habits'])$('#v-'+v).hidden=v!==view;$('#alarmset').hidden=view!=='habits';
+  renderHeader();({today:renderToday,month:renderMonth,habits:renderHabits})[view]();
+}
+function route(){const h=location.hash.slice(1);view=['today','month','habits'].includes(h)?h:'today';render()}
+addEventListener('hashchange',route);
+
+/* Reminders: checked every 15 seconds while the app is open */
+let shown=null,ringT=null,actx=null;
+const dayStore=n=>LS+'-'+n+'-'+today();
+const getJ=(k,d)=>{try{return JSON.parse(localStorage.getItem(k)||'null')??d}catch(e){return d}};
+const setJ=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let soundOn=getJ(LS+'-sound',true),tone=getJ(LS+'-tone','chime'),vol=getJ(LS+'-vol',70),dur=getJ(LS+'-dur',60),customUrl=null,customAudio=null;
+$('#sound').checked=soundOn;$('#tone').value=tone;$('#vol').value=vol;$('#volv').textContent=vol+'%';$('#dur').value=String(dur);$('#customrow').hidden=tone!=='custom';
+$('#sound').onchange=e=>{soundOn=e.target.checked;setJ(LS+'-sound',soundOn);if(soundOn)preview()};
+$('#tone').onchange=e=>{tone=e.target.value;setJ(LS+'-tone',tone);$('#customrow').hidden=tone!=='custom';preview()};
+$('#vol').oninput=e=>{vol=+e.target.value;$('#volv').textContent=vol+'%';if(customAudio)customAudio.volume=vol/100};
+$('#vol').onchange=()=>{setJ(LS+'-vol',vol);preview()};
+$('#dur').onchange=e=>{dur=+e.target.value;setJ(LS+'-dur',dur)};
+$('#preview').onclick=()=>{if(ringT||(customAudio&&!customAudio.paused)){stopRing();return}preview()};
+function preview(){stopRing();unlock();playOnce();$('#preview').textContent='Stop';setTimeout(()=>{if(!ringT)stopSound()},tone==='custom'?8000:2000)}
+/* own sound file, kept in this browser's IndexedDB */
+function idb(){return new Promise((res,rej)=>{const r=indexedDB.open('habit-tracker',1);r.onupgradeneeded=()=>r.result.createObjectStore('files');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+async function idbPut(k,v){const d=await idb();return new Promise((res,rej)=>{const t=d.transaction('files','readwrite');t.objectStore('files').put(v,k);t.oncomplete=res;t.onerror=()=>rej(t.error)})}
+async function idbGet(k){const d=await idb();return new Promise((res,rej)=>{const q=d.transaction('files').objectStore('files').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})}
+function useBlob(blob,name){if(customUrl)URL.revokeObjectURL(customUrl);customUrl=URL.createObjectURL(blob);$('#fname').textContent=name}
+idbGet('ringtone').then(r=>{if(r&&r.blob)useBlob(r.blob,r.name)}).catch(()=>{});
+$('#file').onchange=async e=>{const f=e.target.files[0];if(!f)return;
+  if(f.size>80e6){$('#fname').textContent='That file is over 80 MB; pick a shorter sound.';return}
+  useBlob(f,f.name);try{await idbPut('ringtone',{blob:f,name:f.name})}catch(err){$('#fname').textContent=f.name+' (works now, but this browser could not keep it for next time)'}
+  tone='custom';setJ(LS+'-tone',tone);$('#tone').value='custom';preview()};
+function unlock(){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state==='suspended')actx.resume()}catch(e){}}
+addEventListener('pointerdown',unlock,{once:true});
+function note(t0,freq,len,type,peak,slideTo){const g=actx.createGain(),o=actx.createOscillator();o.type=type;o.frequency.setValueAtTime(freq,t0);
+  if(slideTo)o.frequency.linearRampToValueAtTime(slideTo,t0+len);const v=Math.max(.0001,peak*vol/100);
+  g.gain.setValueAtTime(.0001,t0);g.gain.linearRampToValueAtTime(v,t0+.015);g.gain.exponentialRampToValueAtTime(.0001,t0+len);
+  o.connect(g).connect(actx.destination);o.start(t0);o.stop(t0+len+.02)}
+const TONES={
+  chime:t=>[[0,880],[.18,880],[.36,1175]].forEach(([o,f])=>note(t+o,f,.16,'sine',.4)),
+  digital:t=>[0,.12,.24,.36,.6,.72,.84,.96].forEach(o=>note(t+o,1000,.08,'square',.12)),
+  bell:t=>{note(t,660,1.6,'sine',.4);note(t,1320,1.0,'sine',.15);note(t,1980,.6,'sine',.08)},
+  marimba:t=>[[0,523],[.15,659],[.3,784],[.45,1047]].forEach(([o,f])=>note(t+o,f,.35,'triangle',.45)),
+  siren:t=>{note(t,600,.8,'sawtooth',.12,1200);note(t+.85,1200,.8,'sawtooth',.12,600)}
+};
+function playOnce(){
+  if(tone==='custom'&&customUrl){if(!customAudio){customAudio=new Audio();customAudio.loop=true}
+    if(customAudio.src!==customUrl)customAudio.src=customUrl;customAudio.volume=vol/100;customAudio.currentTime=0;customAudio.play().catch(()=>{});return true}
+  if(!actx)unlock();if(!actx)return false;(TONES[tone]||TONES.chime)(actx.currentTime);return false}
+function stopSound(){if(customAudio){customAudio.pause()}$('#preview').textContent='Play'}
+let ringEnd=null;
+function startRing(){stopRing();if(!soundOn)return;const looping=playOnce();ringEnd=setTimeout(stopRing,dur*1000);
+  if(!looping)ringT=setInterval(()=>playOnce(),2000);else ringT=true;$('#preview').textContent='Stop'}
+function stopRing(){if(ringT&&ringT!==true)clearInterval(ringT);ringT=null;clearTimeout(ringEnd);stopSound();$('#banner').classList.remove('ring-on')}
+function tick(){
+  const k=today(),now=clockNow(),mins=now.getHours()*60+now.getMinutes();
+  const r=getJ(dayStore('reminded'),[]),sn=getJ(dayStore('snooze'),{});
+  for(const h of sorted()){
+    if(!h.time||k<h.created||isDone(h.id,k))continue;
+    const[hh,mm]=h.time.split(':').map(Number),due=hh*60+mm;
+    if(sn[h.id]!=null){if(mins>=sn[h.id]){delete sn[h.id];setJ(dayStore('snooze'),sn);notify(h);break}continue}
+    if(!r.includes(h.id)&&mins>=due&&mins-due<60){r.push(h.id);setJ(dayStore('reminded'),r);notify(h);break}
+  }
+  if(view==='today'&&!document.activeElement?.closest('.list'))renderToday();
+}
+function notify(h){
+  shown=h.id;$('#bannerText').textContent='Reminder, '+h.time+': '+h.name;$('#banner').classList.add('on','ring-on');
+  startRing();
+  try{if(window.Notification&&Notification.permission==='granted')navigator.serviceWorker?.ready.then(r=>r.showNotification('Habit reminder',{body:'Time for: '+h.name})).catch(()=>new Notification('Habit reminder',{body:'Time for: '+h.name}))}catch(e){}
+}
+$('#bannerDone').onclick=()=>{stopRing();if(shown&&!isDone(shown,today()))toggle(shown,today());$('#banner').classList.remove('on')};
+$('#bannerSnooze').onclick=()=>{stopRing();if(shown){const sn=getJ(dayStore('snooze'),{}),n=clockNow();sn[shown]=n.getHours()*60+n.getMinutes()+10;setJ(dayStore('snooze'),sn)}$('#banner').classList.remove('on')};
+$('#bannerClose').onclick=()=>{stopRing();$('#banner').classList.remove('on')};
+function updateBadge(){}
+
+/* Saving: your habits live on your own Cloudflare Worker (/api/state), protected by your passcode */
+let pass=getJ(LS+'-pass',''),saveT=null,pending=false;
+async function api(method,body){
+  const r=await fetch('/api/state',{method,headers:{'Authorization':'Bearer '+pass,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
+  if(r.status===401){askPass();throw new Error('auth')}
+  if(!r.ok)throw new Error('http '+r.status);return r.json()}
+function save(){try{localStorage.setItem(LS,JSON.stringify(state))}catch(e){}pending=true;clearTimeout(saveT);saveT=setTimeout(push,600)}
+async function push(){const body=JSON.stringify(state);
+  try{await api('PUT',JSON.parse(body));lastWritten=body;pending=false;$('#sync').textContent='Saved to your server. Discord reminders skip anything you tick here.'}
+  catch(e){if(e.message!=='auth')$('#sync').textContent='Could not reach your server; kept on this device and will retry.';setTimeout(()=>{if(pending)push()},15000)}}
+async function pull(){if(pending||!pass)return;
+  try{const d=await api('GET');if(d&&d.tz&&d.tz!==TZ){TZ=d.tz;try{localStorage.setItem(LS+'-tz',TZ)}catch(e){}lastDay=today();render()}
+    if(d&&Array.isArray(d.habits)){const local=state.habits.length;
+      if(!d.habits.length&&local){save();return}
+      const body=JSON.stringify({habits:d.habits,done:d.done||{}});if(body!==lastWritten){state=JSON.parse(body);lastWritten=body;try{localStorage.setItem(LS,body)}catch(e){}render()}}
+    $('#sync').textContent='Saved to your server. Discord reminders skip anything you tick here.'}
+  catch(e){if(e.message!=='auth')$('#sync').textContent='Could not reach your server; showing the copy on this device.'}}
+function askPass(){const f=$('#v-pass');if(pass&&!f.hidden)return;f.hidden=false;f.querySelector('.missed').textContent=pass?'That passcode didn\'t match APP_PASSWORD in your .dev.vars file. Type it again exactly, capitals included.':'This is the APP_PASSWORD you set in .dev.vars. It keeps your habits private.';$('#sync').textContent=pass?'Wrong passcode, so nothing is being saved to your server yet.':'Enter your passcode to connect.';$('#passin').focus()}
+$('#v-pass').onsubmit=e=>{e.preventDefault();pass=$('#passin').value.trim();pending=false;setJ(LS+'-pass',pass);$('#v-pass').hidden=true;pull()};
+addEventListener('visibilitychange',()=>{if(!document.hidden)pull()});
+setInterval(pull,60000);
+
+/* Notifications from the browser while the app is open, and install as an app */
+function setupWeb(){
+  const tools=$('#tools');tools.innerHTML='';
+  const btn=(t,f,pri)=>{const b=document.createElement('button');if(pri)b.className='pri';b.textContent=t;b.onclick=f;tools.append(b);return b};
+  if(window.Notification&&Notification.permission==='default'){const b=btn('Allow notifications',()=>Notification.requestPermission().then(()=>b.remove(),()=>{}),true)}
+  btn('Test reminder',()=>{unlock();const h=sorted()[0];if(h)notify({...h,time:h.time||'now'})});
+  btn('Send a test to Discord',async b=>{const el=b.currentTarget;el.disabled=true;
+    try{const r=await fetch('/api/test-discord',{method:'POST',headers:{'Authorization':'Bearer '+pass}});if(r.status===401)askPass();const j=await r.json().catch(()=>({}));el.textContent=r.ok?'Sent. Check Discord':r.status===401?'Wrong passcode: enter it again above':'Discord failed: '+(j.error||r.status)}catch(e){el.textContent='Failed'}setTimeout(()=>{el.disabled=false;el.textContent='Send a test to Discord'},4000)});
+  if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
+}
+
+route();
+setInterval(tick,15000);setTimeout(tick,1500);
+let lastDay=today();setInterval(()=>{if(today()!==lastDay){lastDay=today();render();updateBadge()}},60000);
+setupWeb();if(pass)pull();else askPass();
+}
+</script>
+</body>
+</html>

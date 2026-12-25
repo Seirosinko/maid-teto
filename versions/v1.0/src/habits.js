@@ -1,0 +1,211 @@
+// Pure habit logic: no Cloudflare-specific code here, so it can move to any server later.
+
+/** Local date and time in a time zone, e.g. { date: "2026-12-07", minutes: 480 } for 08:00. */
+export function localNow(timeZone, now = new Date()) {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-CA", {
+      timeZone, year: "numeric", month: "2-digit", day: "2-digit",
+      hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+    }).formatToParts(now).map((p) => [p.type, p.value]),
+  );
+  return { date: `${parts.year}-${parts.month}-${parts.day}`, minutes: Number(parts.hour) * 60 + Number(parts.minute) };
+}
+
+const toMinutes = (hhmm) => { const [h, m] = hhmm.split(":").map(Number); return h * 60 + m; };
+const isDone = (state, id, date) => (state.done?.[date] || []).includes(id);
+
+/**
+ * Which reminders to send right now.
+ * - Timed habits: from their time until 59 minutes after, if not done and not already sent today.
+ * - Any-time habits: one evening nudge at nudgeTime listing those still open.
+ * Habits you have ticked are skipped, so when everything is done nothing is sent.
+ */
+export function dueReminders(state, { date, minutes }, sent = [], nudgeTime = "20:00", { nagAfter } = {}) {
+  const habits = (state.habits || []).filter((h) => h.created <= date && !isDone(state, h.id, date));
+  const out = [];
+  nagAfter = Number(nagAfter) || 0;
+  for (const h of habits) {
+    if (!h.time) continue;
+    const late = minutes - toMinutes(h.time);
+    const data = { id: h.id, name: h.name, time: h.time, streak: streak(state, h.id, date), ...progress(state, date) };
+    if (!sent.includes(h.id)) {
+      if (late >= 0 && late < 60) out.push({ id: h.id, kind: "reminder", data });
+    } else if (nagAfter && !sent.includes(`${h.id}-nag`) && late >= nagAfter && late < nagAfter + 60) {
+      // Second, grumpier reminder when the first one was ignored.
+      out.push({ id: `${h.id}-nag`, kind: "nag", data });
+    }
+  }
+  const open = habits.filter((h) => !h.time);
+  if (nudgeTime && open.length && !sent.includes("anytime-nudge")) {
+    const late = minutes - toMinutes(nudgeTime);
+    if (late >= 0 && late < 60) out.push({ id: "anytime-nudge", kind: "nudge", data: { open: open.map((h) => h.name), openIds: open.map((h) => h.id), ...progress(state, date) } });
+  }
+  return out;
+}
+
+/** Basic shape check before saving what the app sends. */
+export function validState(s) {
+  return s && Array.isArray(s.habits) && s.habits.length <= 100 && typeof (s.done || {}) === "object" &&
+    s.habits.every((h) => typeof h.id === "string" && typeof h.name === "string" && h.name.length <= 100 &&
+      typeof h.time === "string" && /^(\d\d:\d\d)?$/.test(h.time) && /^\d{4}-\d\d-\d\d$/.test(h.created));
+}
+
+/** Today's habits (those that already existed) with their done state. */
+export function todayList(state, date) {
+  return (state.habits || [])
+    .filter((h) => h.created <= date)
+    .sort((a, b) => (a.time || "99").localeCompare(b.time || "99"))
+    .map((h) => ({ h, done: isDone(state, h.id, date) }));
+}
+
+/**
+ * Progress summary every `everyHours` hours between start and end (e.g. 07:00 to 22:00).
+ * Returns { id, text } when a summary is due and not yet sent, otherwise null.
+ * Once everything is done it sends one "all done" message and then stays quiet for the day.
+ */
+export function dueSummary(state, { date, minutes }, sent = [], { everyHours, start = "07:00", end = "22:00" } = {}) {
+  const every = Number(everyHours) * 60;
+  if (!every || every < 60) return null;
+  const s = toMinutes(start), e = toMinutes(end);
+  if (minutes < s || minutes > e) return null;
+  const list = todayList(state, date);
+  if (!list.length || sent.includes("summary-alldone")) return null;
+  const slot = Math.floor((minutes - s) / every);
+  const id = `summary-${slot}`;
+  if (sent.includes(id) || minutes - (s + slot * every) >= 15) return null;
+  const doneCount = list.filter((x) => x.done).length;
+  if (doneCount === list.length) {
+    return { id: "summary-alldone", kind: "alldone", data: { total: list.length } };
+  }
+  const hh = String(Math.floor(minutes / 60)).padStart(2, "0"), mm = String(minutes % 60).padStart(2, "0");
+  return {
+    id, kind: "summary",
+    data: { time: `${hh}:${mm}`, done: doneCount, total: list.length,
+      items: list.map((x) => ({ id: x.h.id, name: x.h.name, time: x.h.time, done: x.done })) },
+  };
+}
+
+/** Habits that became done on `date` between the old and new saved state. */
+export function newlyDone(oldState, newState, date) {
+  const before = new Set(oldState?.done?.[date] || []);
+  return (newState.done?.[date] || []).filter((id) => !before.has(id))
+    .map((id) => (newState.habits || []).find((h) => h.id === id)).filter(Boolean);
+}
+
+/** Data for the message about a habit you just ticked. */
+export function doneData(state, habit, date) {
+  const list = todayList(state, date);
+  return { name: habit.name, done: list.filter((x) => x.done).length, total: list.length,
+    left: list.filter((x) => !x.done).map((x) => x.h.name), streak: streak(state, habit.id, date) };
+}
+
+/** How many of today's habits are done. */
+export function progress(state, date) {
+  const list = todayList(state, date);
+  return { done: list.filter((x) => x.done).length, total: list.length };
+}
+
+// ── Changes made from Discord (slash commands and buttons) ──────────────────
+
+/** Find a habit by its id or by its name (capitals ignored). */
+export function findHabit(state, query) {
+  const q = String(query || "").trim().toLowerCase();
+  return (state.habits || []).find((h) => h.id === query) ||
+    (state.habits || []).find((h) => h.name.toLowerCase() === q);
+}
+
+/** Mark a habit done (on = true) or not done (on = false) for `date`. Returns a new state. */
+export function setDone(state, id, date, on) {
+  const ids = new Set(state.done?.[date] || []);
+  if (on) ids.add(id); else ids.delete(id);
+  const done = { ...(state.done || {}) };
+  if (ids.size) done[date] = [...ids]; else delete done[date];
+  return { ...state, done };
+}
+
+/** Add a habit. `time` is "HH:MM" or "" for any time. Returns { state, habit } or { error }. */
+export function addHabit(state, name, time, date) {
+  name = String(name || "").trim().slice(0, 100);
+  time = String(time || "").trim();
+  if (!name) return { error: "The habit needs a name." };
+  if (time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time.padStart(5, "0"))) return { error: "Time must look like 07:30 or 21:00." };
+  if (time) time = time.padStart(5, "0");
+  if ((state.habits || []).length >= 100) return { error: "You already have 100 habits, which is the limit." };
+  if (findHabit(state, name)) return { error: `You already have a habit called "${name}".` };
+  const habit = { id: "h" + Date.now().toString(36), name, time, created: date };
+  return { state: { ...state, habits: [...(state.habits || []), habit] }, habit };
+}
+
+/** Remove a habit and its history. Returns a new state. */
+export function removeHabit(state, id) {
+  const done = {};
+  for (const [d, ids] of Object.entries(state.done || {})) {
+    const left = ids.filter((x) => x !== id);
+    if (left.length) done[d] = left;
+  }
+  return { ...state, habits: (state.habits || []).filter((h) => h.id !== id), done };
+}
+
+/** Add `n` days to a "YYYY-MM-DD" date. */
+export function addDays(date, n) {
+  const d = new Date(date + "T00:00:00Z");
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+/**
+ * This month's record up to `date`: for each habit, days done, days counted, and the
+ * days of the month it was missed (today is not counted as missed yet).
+ */
+export function monthReport(state, date) {
+  const first = date.slice(0, 8) + "01";
+  const month = new Date(first + "T00:00:00Z").toLocaleString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
+  const items = (state.habits || []).filter((h) => h.created <= date).map((h) => {
+    let done = 0, days = 0;
+    const missed = [];
+    for (let d = h.created > first ? h.created : first; d <= date; d = addDays(d, 1)) {
+      days++;
+      if ((state.done?.[d] || []).includes(h.id)) done++;
+      else if (d < date) missed.push(Number(d.slice(8)));
+    }
+    return { name: h.name, time: h.time, done, days, missed };
+  });
+  const done = items.reduce((a, x) => a + x.done, 0), total = items.reduce((a, x) => a + x.days, 0);
+  return { month, done, total, items };
+}
+
+/**
+ * How many days in a row a habit has been done, counting back from today
+ * (or from yesterday, if today isn't ticked yet).
+ */
+export function streak(state, id, date) {
+  const habit = (state.habits || []).find((h) => h.id === id);
+  if (!habit) return 0;
+  let d = isDone(state, id, date) ? date : addDays(date, -1), n = 0;
+  while (d >= habit.created && isDone(state, id, d) && n < 3660) { n++; d = addDays(d, -1); }
+  return n;
+}
+
+/**
+ * Understand a /remindme time: "17:00" (next time the clock shows it), "30m", "2h", "1h30m".
+ * `nowMinutes` is the local time of day in minutes. Returns { inMinutes } or { error }.
+ */
+export function parseWhen(text, nowMinutes) {
+  const t = String(text || "").trim().toLowerCase().replace(/\s+/g, "");
+  let m = t.match(/^(\d{1,2})[:.](\d{2})$/);
+  if (m) {
+    const h = Number(m[1]), min = Number(m[2]);
+    if (h > 23 || min > 59) return { error: "That time doesn't exist. Use 00:00 to 23:59." };
+    let diff = h * 60 + min - nowMinutes;
+    if (diff <= 0) diff += 1440; // already passed today, so tomorrow
+    return { inMinutes: diff };
+  }
+  m = t.match(/^(?:(\d+)(?:h|hr|hrs|hour|hours))?(?:(\d+)(?:m|min|mins|minute|minutes))?$/);
+  if (m && (m[1] || m[2])) {
+    const total = Number(m[1] || 0) * 60 + Number(m[2] || 0);
+    if (total < 1) return { error: "That's now! Give me at least 1 minute." };
+    if (total > 48 * 60) return { error: "I can only remember things up to 48 hours ahead." };
+    return { inMinutes: total };
+  }
+  return { error: "I didn't understand that time. Try 17:00, 30m, 2h or 1h30m." };
+}

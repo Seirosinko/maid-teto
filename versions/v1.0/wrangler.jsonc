@@ -1,0 +1,56 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "habit-tracker",
+	"main": "src/worker.js",
+	"compatibility_date": "2026-11-01",
+	"assets": {
+		"directory": "./public",
+		"binding": "ASSETS"
+	},
+	// Your habits are stored here (Cloudflare KV namespace "HABITS").
+	"kv_namespaces": [
+		{
+			"binding": "HABITS",
+			"id": "local-dev-placeholder"
+		}
+	],
+	// Keep a short history of what the app did (Cloudflare dashboard > habit-tracker > Logs).
+	// Cloudflare Workers AI: lets Maid Teto write her own lines (free up to 10,000 "neurons" a day).
+	"ai": {
+		"binding": "AI"
+	},
+	"observability": {
+		"logs": { "enabled": true }
+	},
+	// Check for due reminders every minute.
+	"triggers": {
+		"crons": [
+			"* * * * *"
+		]
+	},
+	"vars": {
+		// Your app's address: used for the picture in Discord cards and the title link.
+		"APP_URL": "",
+		// Your time zone. Summer time switches by itself.
+		// Other examples: "Asia/Jakarta", "Europe/Berlin". Full list: en.wikipedia.org/wiki/List_of_tz_database_time_zones
+		"TIMEZONE": "Europe/Athens",
+		// When to nudge you about "any time" habits you haven't ticked. Use "" to turn it off.
+		"ANYTIME_NUDGE_TIME": "20:00",
+		// Ping in each reminder: "everyone" (@everyone) or "none". DISCORD_USER_ID, if set, pings just you instead.
+		"DISCORD_MENTION": "everyone",
+		// Progress summary (done / not done) every N hours between SUMMARY_START and SUMMARY_END. "" turns it off.
+		"SUMMARY_EVERY_HOURS": "3",
+		"SUMMARY_START": "07:00",
+		"SUMMARY_END": "22:00",
+		// Send a Discord message the moment you tick a habit: "true" or "false".
+		"NOTIFY_ON_DONE": "true",
+		// How long the "Snooze" button on a reminder waits before reminding you again (minutes).
+		"SNOOZE_MINUTES": "10",
+		// If you ignore a reminder, a second grumpier one comes this many minutes after the habit's time. "" turns it off.
+		"NAG_AFTER_MINUTES": "30",
+		// "true": Maid Teto writes her own lines with AI (personality in src/persona.js). "false": only the lines in src/messages.js.
+		"AI_ENABLED": "true",
+		// Which AI model writes her lines. See developers.cloudflare.com/workers-ai/models
+		"AI_MODEL": "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+	}
+}

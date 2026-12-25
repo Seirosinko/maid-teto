@@ -1,0 +1,31 @@
+{
+  "name": "maid-teto",
+  "version": "1.7.0",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.12.0" },
+  "scripts": {
+    "setup": "node scripts/setup.mjs",
+    "dev": "node scripts/setup.mjs && wrangler dev --test-scheduled",
+    "deploy": "node scripts/deploy.mjs",
+    "check": "node scripts/check-secrets.mjs",
+    "test": "node --test \"test/*.test.js\"",
+    "register": "node scripts/setup.mjs && node --env-file=.dev.vars scripts/register-commands.mjs",
+    "model-test": "node scripts/setup.mjs && node --env-file=.dev.vars scripts/model-test.mjs",
+    "ai-test": "node scripts/setup.mjs && node --env-file=.dev.vars scripts/claude-test.mjs",
+    "claude-test": "node scripts/setup.mjs && node --env-file=.dev.vars scripts/claude-test.mjs",
+    "notion-setup": "node scripts/setup.mjs && node --env-file=.dev.vars scripts/notion-setup.mjs",
+    "build-three": "node scripts/build-three.mjs",
+    "teto-model": "node scripts/setup.mjs && node scripts/pack-teto.mjs",
+    "teto-model-local": "node scripts/setup.mjs && node scripts/pack-teto.mjs --local",
+    "lore-test": "node scripts/setup.mjs && node --env-file=.dev.vars scripts/lore-test.mjs"
+  },
+  "devDependencies": {
+    "three": "0.170.0",
+    "wrangler": "^4.0.0"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0"
+  }
+}

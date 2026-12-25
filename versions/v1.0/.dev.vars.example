@@ -1,0 +1,14 @@
+# Copy this file to ".dev.vars" and fill in your own values. Never share .dev.vars.
+APP_PASSWORD=choose-a-long-passcode
+
+# Discord bot (Developer Portal > your app). Messages from the bot get "Done" and "Snooze" buttons.
+DISCORD_APP_ID=
+DISCORD_PUBLIC_KEY=
+DISCORD_BOT_TOKEN=
+# The channel the bot posts reminders in (Developer Mode on, right-click the channel > Copy Channel ID)
+DISCORD_CHANNEL_ID=
+
+# Old way, used only when the bot values above are empty (no buttons):
+DISCORD_WEBHOOK_URL=https://discord.com/api/webhooks/xxxx/yyyy
+# Optional. Leave empty: reminders ping @everyone. Or set your Discord user ID to ping only you (Discord: Settings > Advanced > Developer Mode, then right-click your name > Copy User ID)
+DISCORD_USER_ID=

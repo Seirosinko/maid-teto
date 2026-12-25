@@ -1,0 +1,27 @@
+node_modules/
+.dev.vars
+.wrangler/
+
+# Your own settings and keys. The public template is config.example.js. wrangler.jsonc is made from it.
+/config.js
+/wrangler.jsonc
+
+# Never commit secrets
+.dev.vars.*
+!.dev.vars.example
+.env
+*.log
+
+# Teto's 3D model files: personal use, so not shared with the code
+teto-model.bin
+teto-model/
+teto model/
+
+# Your backups, and answers from the AI tests
+backup-*.json
+*-test-results*.md
+*-test-results*.json
+
+# Claude Code: skills made by other people and settings for this PC only
+.claude/skills/
+.claude/settings.local.json
