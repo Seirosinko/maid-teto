@@ -1,6 +1,6 @@
 # Maid Teto
 
-A personal habit tracker with a tsundere maid. Maid Teto reminds you about your daily habits on Discord, tracks
+A personal habit tracker with a tsundere maid persona (since Teto is tsundere canonically). Maid Teto reminds you about your daily habits on Discord, tracks
 your streaks, keeps your reading log and money tracker in Notion, and chats in character. She also stands in the
 web app in 3D. Everything runs on **Cloudflare Workers** (the free plan is enough), so it works with your PC off.
 
