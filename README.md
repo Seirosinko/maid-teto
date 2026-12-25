@@ -1,7 +1,7 @@
 # Maid Teto
 
-A personal habit tracker with a tsundere maid persona (since Teto is tsundere canonically). Maid Teto messages you on Discord when it's time
-for a habit, and gets grumpy if you ignore her. She counts your streaks, writes down what you read and spend in Notion, and you can chat with her.
+A personal digital maid with a tsundere maid persona (since Teto is tsundere canonically). Maid Teto messages you on Discord when it's time
+for a task, and gets grumpy if you ignore her. She counts your streaks, writes down what you read and spend in Notion, reviewing and evaluating your habits, and you can chat with her.
 In the web app she stands next to your list in 3D.
 
 She runs on **Cloudflare Workers**, and the free plan is enough. Your PC can be off.
