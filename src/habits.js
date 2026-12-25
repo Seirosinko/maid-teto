@@ -11,6 +11,27 @@ export function localNow(timeZone, now = new Date()) {
   return { date: `${parts.year}-${parts.month}-${parts.day}`, minutes: Number(parts.hour) * 60 + Number(parts.minute) };
 }
 
+// ── When the clocks change ──────────────────────────────────────────────────
+const wall = (timeZone, at) => { const t = localNow(timeZone, new Date(at)); return Date.parse(t.date + "T00:00:00Z") + t.minutes * 60_000; };
+
+/** Minutes the clock jumped over in the last hour: 60 just after summer time starts, otherwise 0. */
+export const skippedMinutes = (timeZone, at = Date.now()) => Math.max(0, (wall(timeZone, at) - wall(timeZone, at - 3600_000)) / 60_000 - 60);
+
+/**
+ * The moment (ms) that belongs to parseWhen's answer. "2h" is simply two hours from now. "08:00" is when the clock really shows 08:00,
+ * also if the clocks change in between. A time that is skipped that night (like 02:30) becomes one hour later.
+ */
+export function whenAt({ inMinutes, clock }, timeZone, now = Date.now()) {
+  const at = now + inMinutes * 60_000;
+  if (!clock) return at;
+  const want = wall(timeZone, now) + inMinutes * 60_000;
+  for (let off = -120; off <= 120; off += 30) { // the first one that fits, so a time that comes twice rings the first time
+    const t = at + off * 60_000;
+    if (t > now && wall(timeZone, t) === want) return t;
+  }
+  return at;
+}
+
 export const toMinutes = (hhmm) => { const [h, m] = hhmm.split(":").map(Number); return h * 60 + m; };
 const isDone = (state, id, date) => (state.done?.[date] || []).includes(id);
 
@@ -20,7 +41,7 @@ const isDone = (state, id, date) => (state.done?.[date] || []).includes(id);
  * - Any-time habits: one evening nudge at nudgeTime listing those still open.
  * Habits you have ticked are skipped, so when everything is done nothing is sent.
  */
-export function dueReminders(state, { date, minutes }, sent = [], nudgeTime = "20:00", { nagAfter } = {}) {
+export function dueReminders(state, { date, minutes, jumped = 0 }, sent = [], nudgeTime = "20:00", { nagAfter } = {}) {
   const habits = (state.habits || []).filter((h) => h.created <= date && !isDone(state, h.id, date));
   const out = [];
   nagAfter = Number(nagAfter) || 0;
@@ -29,7 +50,7 @@ export function dueReminders(state, { date, minutes }, sent = [], nudgeTime = "2
     const late = minutes - toMinutes(h.time);
     const data = { id: h.id, name: h.name, time: h.time, streak: streak(state, h.id, date), ...progress(state, date) };
     if (!sent.includes(h.id)) {
-      if (late >= 0 && late < 60) out.push({ id: h.id, kind: "reminder", data });
+      if (late >= 0 && late < 60 + jumped) out.push({ id: h.id, kind: "reminder", data });
     } else if (nagAfter && !sent.includes(`${h.id}-nag`) && late >= nagAfter && late < nagAfter + 60) {
       // Second, grumpier reminder when the first one was ignored.
       out.push({ id: `${h.id}-nag`, kind: "nag", data });
@@ -38,7 +59,7 @@ export function dueReminders(state, { date, minutes }, sent = [], nudgeTime = "2
   const open = habits.filter((h) => !h.time);
   if (nudgeTime && open.length && !sent.includes("anytime-nudge")) {
     const late = minutes - toMinutes(nudgeTime);
-    if (late >= 0 && late < 60) out.push({ id: "anytime-nudge", kind: "nudge", data: { open: open.map((h) => h.name), openIds: open.map((h) => h.id), ...progress(state, date) } });
+    if (late >= 0 && late < 60 + jumped) out.push({ id: "anytime-nudge", kind: "nudge", data: { open: open.map((h) => h.name), openIds: open.map((h) => h.id), ...progress(state, date) } });
   }
   return out;
 }
@@ -49,6 +70,32 @@ export function validState(s) {
     Object.values(s.done || {}).every(Array.isArray) &&
     s.habits.every((h) => h && typeof h.id === "string" && typeof h.name === "string" && h.name.length <= 100 &&
       typeof h.time === "string" && /^(\d\d:\d\d)?$/.test(h.time) && /^\d{4}-\d\d-\d\d$/.test(h.created));
+}
+
+/**
+ * Two changes at once: what you changed (from `base` to `mine`), done to the newest list (`now`).
+ * So a tick from Discord stays when a page with an older list saves, and the other way round.
+ * Without a base we can't tell what you removed, so then things are only added.
+ */
+export function mergeState(base, mine, now) {
+  base = base || { habits: [], done: {} };
+  const byId = (s) => new Map((s.habits || []).map((h) => [h.id, h]));
+  const was = byId(base), want = byId(mine), have = byId(now);
+  const habits = (now.habits || []).filter((h) => !was.has(h.id) || want.has(h.id)).map((h) => {
+    const a = was.get(h.id), b = want.get(h.id), out = { ...h };
+    if (a && b) for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) if (a[k] !== b[k]) { if (b[k] === undefined) delete out[k]; else out[k] = b[k]; }
+    return out;
+  });
+  for (const h of want.values()) if (!was.has(h.id) && !have.has(h.id) && habits.length < 100) habits.push(h);
+  const known = new Set(habits.map((h) => h.id)), done = {};
+  for (const date of new Set([...Object.keys(now.done || {}), ...Object.keys(mine.done || {})])) {
+    if (!/^\d{4}-\d\d-\d\d$/.test(date)) continue;
+    const a = new Set(base.done?.[date] || []), b = new Set(mine.done?.[date] || []);
+    const ids = new Set((now.done?.[date] || []).filter((id) => (!was.has(id) || want.has(id)) && (!a.has(id) || b.has(id))));
+    for (const id of b) if (!a.has(id) && known.has(id)) ids.add(id);
+    if (ids.size) done[date] = [...ids];
+  }
+  return { ...now, habits, done };
 }
 
 /** Today's habits (those that already existed) with their done state. */
@@ -227,7 +274,7 @@ export function streak(state, id, date, wakeLog = null) {
 
 /**
  * Understand a /remindme time: "17:00" (next time the clock shows it), "30m", "2h", "1h30m".
- * `nowMinutes` is the local time of day in minutes. Returns { inMinutes } or { error }.
+ * `nowMinutes` is the local time of day in minutes. Returns { inMinutes, clock? } or { error }.
  */
 export function parseWhen(text, nowMinutes) {
   const t = String(text || "").trim().toLowerCase().replace(/\s+/g, "");
@@ -237,7 +284,7 @@ export function parseWhen(text, nowMinutes) {
     if (h > 23 || min > 59) return { error: "That time doesn't exist. Use 00:00 to 23:59." };
     let diff = h * 60 + min - nowMinutes;
     if (diff <= 0) diff += 1440; // already passed today, so tomorrow
-    return { inMinutes: diff };
+    return { inMinutes: diff, clock: true }; // whenAt() turns this into the exact moment
   }
   m = t.match(/^(?:(\d+)(?:h|hr|hrs|hour|hours))?(?:(\d+)(?:m|min|mins|minute|minutes))?$/);
   if (m && (m[1] || m[2])) {
@@ -280,14 +327,14 @@ export const wakeHabit = (state) => (state.habits || []).find((h) => h.wake) || 
  * - then, if you haven't pressed "I'm awake": a nag at each step in `nags` (minutes late), ids "wake-1", "wake-2", …
  * Returns null or { id, kind, data, alsoSent: [ids] }. Only one message per check, even if some were missed.
  */
-export function dueWake(state, { date, minutes }, sent = [], { nags = [15, 30, 60] } = {}) {
+export function dueWake(state, { date, minutes, jumped = 0 }, sent = [], { nags = [15, 30, 60] } = {}) {
   const h = wakeHabit(state);
   if (!h || h.created > date) return null;
   const late = minutes - toMinutes(h.time);
   if (late < 0 || late >= 180) return null;
   const done = isDone(state, h.id, date);
   if (!sent.includes("wake-0")) {
-    if (late >= 60) return null; // way past the time (e.g. the app was just set up): skip today
+    if (late >= 60 + jumped) return null; // way past the time (e.g. the app was just set up): skip today
     return { id: "wake-0", kind: "morning", data: { id: h.id, time: h.time, awake: done }, alsoSent: [] };
   }
   if (done) return null;

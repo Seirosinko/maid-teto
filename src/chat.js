@@ -3,7 +3,8 @@
 import { PERSONA_CORE, CHAT_RULES, APP_RULES, MOODS, READING_LOG_RULES, moneyRules, appMoneyRules, ownRules } from "./persona.js";
 import { cleanMove, askedMove } from "../public/teto-moves.js";
 import { loreBlock } from "./lore.js";
-import { todayList, streak, monthReport, findHabit, setDone, addHabit, parseWhen, wakeHabit, wakeText } from "./habits.js";
+import { todayList, streak, monthReport, findHabit, setDone, addHabit, parseWhen, whenAt, wakeHabit, wakeText } from "./habits.js";
+import { loadState, saveState } from "./keeper.js";
 import { loadWakeLog, logWake, unlogWake } from "./wake.js";
 import { visionModels, imageDataUrl, withImage, describeImage } from "./vision.js";
 import { aiOn, runModel, modelsFor } from "./ai.js";
@@ -132,12 +133,12 @@ export async function runActions(env, state, now, actions, { clock }) {
   // Habits first, and on the newest list: she thinks for a few seconds, and you may have ticked something in the app meanwhile.
   const onHabits = (a) => ["tick", "untick", "add_habit"].includes(a.type);
   if (actions.some(onHabits)) {
-    state = (await env.HABITS.get("state", "json")) || state;
+    state = await loadState(env);
     actions = [...actions.filter(onHabits), ...actions.filter((a) => !onHabits(a))];
   }
-  let changed = false, oneoffs = null, memory = null, memoryChanged = false;
+  let before = state, changed = false, oneoffs = null, memory = null, memoryChanged = false;
   const reembed = [];
-  const saveHabits = async () => { if (changed) await env.HABITS.put("state", JSON.stringify(state)); changed = false; };
+  const saveHabits = async () => { if (changed) before = state = await saveState(env, state, before); changed = false; };
   for (const a of actions) {
     if (!onHabits(a)) await saveHabits(); // before slower things like Notion
     if (a.type === "tick" || a.type === "untick") {
@@ -160,7 +161,7 @@ export async function runActions(env, state, now, actions, { clock }) {
       if (when.error || !text) { notes.push(`⚠️ ${when.error || "No reminder text"}`); continue; }
       oneoffs ??= (await env.HABITS.get("oneoffs", "json")) || [];
       if (oneoffs.length >= 25) { notes.push("⚠️ You already have 25 reminders waiting"); continue; }
-      const at = Date.now() + when.inMinutes * 60_000;
+      const at = whenAt(when, env.TIMEZONE || "UTC");
       oneoffs.push({ id: "r" + Date.now().toString(36) + oneoffs.length, at, text });
       notes.push(`🔔 Reminder at ${clock(new Date(at))}: ${text}`);
     } else if (a.type === "remember" || a.type === "forget" || a.type === "pin") {

@@ -48,6 +48,7 @@ Discord (slash commands, buttons)   Web app (public/index.html)
 
 | File | Role |
 |---|---|
+| `src/keeper.js` | The habit list. `Keeper` is a Durable Object (binding `KEEPER`) that holds `state` and saves one change at a time; it copies it to KV `state` 2 s later (backups only). Always save with `saveState(env, mine, base)`: `base` = the list before your change, only the difference is merged (`mergeState` in habits.js). Never write KV `state` yourself. Without the binding (tests, old wrangler.jsonc) it works straight on KV. KV `restore` = a backup to put back (checked by the cron). |
 | `src/worker.js` | Entry point. `fetch` (Discord, `/api/*`, static app) and `scheduled` (every-minute reminders). |
 | `src/habits.js` | Pure functions, no I/O. Easiest place to add logic and tests. |
 | `src/discord.js` | All Discord I/O. Must answer interactions within 3 seconds; slow work (AI) uses a deferred reply + follow-up. |
@@ -79,7 +80,7 @@ Discord (slash commands, buttons)   Web app (public/index.html)
 
 ### KV keys (in `HABITS`)
 
-- `state`: `{ habits: [{ id, name, time "HH:MM" or "", created "YYYY-MM-DD" }], done: { "YYYY-MM-DD": [ids] } }`
+- `state`: a copy for backups; the real one is in the Keeper. `{ habits: [{ id, name, time "HH:MM" or "", created "YYYY-MM-DD" }], done: { "YYYY-MM-DD": [ids] } }`
 - `sent:YYYY-MM-DD`: reminder ids already sent today (expires after 2 days), so nothing is sent twice
 - `snoozes`: `[{ id, at }]` from the Snooze button
 - `modes`: your settings for the Modes tab, `{ study: { name, focus, rest, pages: [{ name, url }] } }`

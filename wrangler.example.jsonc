@@ -9,6 +9,9 @@
 	"assets": { "directory": "./public", "binding": "ASSETS" },
 	// Your habits are stored here (Cloudflare KV). The id comes from storageId in config.js.
 	"kv_namespaces": [{ "binding": "HABITS", "id": "local-dev-placeholder" }],
+	// Keeps your habits in order when the app and Discord change them at the same moment (src/keeper.js).
+	"durable_objects": { "bindings": [{ "name": "KEEPER", "class_name": "Keeper" }] },
+	"migrations": [{ "tag": "v1", "new_sqlite_classes": ["Keeper"] }],
 	// Cloudflare Workers AI: the free models (up to 10,000 "neurons" a day).
 	"ai": { "binding": "AI" },
 	// Passcode tries per minute, from one place and from everyone together (src/login.js).

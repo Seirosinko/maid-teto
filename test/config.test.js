@@ -8,7 +8,7 @@ import * as example from "../config.example.js";
 import { convert, readConfig, getValue, setValue } from "../scripts/config.mjs";
 import { wranglerFile, devVars, varLine } from "../scripts/setup.mjs";
 import { parseJsonc } from "../scripts/settings-file.mjs";
-import { findSecrets } from "../scripts/check-secrets.mjs";
+import { findSecrets, readText } from "../scripts/check-secrets.mjs";
 import { storageIn } from "../scripts/deploy.mjs";
 import { withSettings } from "../src/settings.js";
 import { readyApis } from "../src/providers.js";
@@ -101,6 +101,33 @@ test("check: private files and keys are caught, and never shown", () => {
   assert.match(found, /a\.js line 2: .*webhook/);
   assert.ok(!found.includes("aaaa"));
   assert.match(findSecrets("a.js", "x = 'my-own-passcode'", [["your APP_PASSWORD", "my-own-passcode"]])[0], /your APP_PASSWORD$/);
+});
+
+test("check: copies of private files are caught under any name", () => {
+  const example = file("config.example.js"), key = "ntn_" + "A1b2C3d4".repeat(5);
+  const caught = (name, text) => assert.equal(findSecrets(name, text).length, 1, name);
+  assert.deepEqual(findSecrets("config copy.js", example), []); // nothing filled in
+  for (const [from, to] of [['passcode: ""', 'passcode: "old-one"'], ['userId: ""', 'userId: "123"'], ['model: "claude-haiku-5-5", key: ""', 'model: "claude-haiku-5-5", key: "x1"'], ['code: "USD", notion: ""', 'code: "USD", notion: "abc"']]) {
+    assert.ok(example.includes(from), from);
+    caught("config - Copy.js.txt", example.replace(from, to));
+  }
+  caught("vars.txt", devVars({ A: "1" }));
+  caught("mine.json", '{"habits":[{"id":"a","name":"Read"}],"done":{}}');
+  caught("mind.json", '[{"id":"m1","text":"likes tea","created":"2026-12-01"}]');
+  for (const f of ["teto.zip", "Teto.RAR", "a/b.vrm", "x.7z"]) caught(f, "");
+  for (const enc of ["utf-16le", "utf16be"]) {
+    const bytes = Buffer.from("\ufeffkey " + key, "utf16le");
+    caught("windows.txt", readText(enc === "utf16be" ? bytes.swap16() : bytes));
+  }
+  caught("windows.txt", readText(Buffer.from("key " + key, "utf16le"))); // no mark at the start
+});
+
+test("check: personal details and other services' keys are caught, examples are fine", () => {
+  const a = "A1b2C3d4E5f6G7h8";
+  for (const t of ["mail me: some.one@" + "gmail.com", "C:\\Users\\" + "Anna\\x", "/home/" + "anna/x", "AK" + "IA" + "ABCDEFGHIJKLMNOP", "xox" + "b-1234567890-abc", "sk_" + "live_" + a + a, "https://bob:" + "hunter22" + "@site.com/x", "eyJ" + a + "." + "eyJ" + a + "." + a])
+    assert.equal(findSecrets("a.md", t).length, 1, t);
+  for (const t of ["1+me@users.noreply.github.com", "noreply@anthropic.com", "me@mail.example", "a@example.com", "git@github.com:x/y.git", "actions/checkout@v7", "three@0.170.0", "C:\\Users\\<you>\\x", "https://x.com/a:b@c", "/home/runner/work"])
+    assert.deepEqual(findSecrets("a.md", t), [], t);
 });
 
 test("the app and the page never read config.js, so keys can't end up in their code", () => {

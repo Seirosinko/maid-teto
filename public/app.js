@@ -11,7 +11,8 @@ const DOW=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 const SAMPLE=[['Drink a glass of water','08:00'],['Walk 30 minutes','12:30'],['Study 1 hour','19:00'],['Read 20 pages','21:00']];
 const LS='habit-tracker-v1';
 let state={habits:[],done:{}};
-let view='today',monthOff=0,lastWritten='';
+let view='today',monthOff=0;
+let lastWritten=localStorage.getItem(LS+'-base')||''; /* the list as the server had it: what you changed since then is what gets saved */
 /* When you pressed "I'm awake" each day (minutes after midnight), from the server. 60 minutes or more after the wake time counts as late */
 let WOKE={};const LATE=60;
 const toMin=t=>{const[a,b]=t.split(':').map(Number);return a*60+b};
@@ -244,7 +245,9 @@ function updateBadge(){}
 /* Saving: your habits live on your own Cloudflare Worker (/api/state), protected by your passcode.
    The passcode is only sent once, to log in; after that the browser has a cookie this page can't read (src/login.js) */
 const JSON_TYPE={'Content-Type':'application/json'};
-let inside=getJ(LS+'-in',false),saveT=null,pending=false;
+let inside=getJ(LS+'-in',false),saveT=null,edits=0;
+let pending=Boolean(lastWritten)&&JSON.stringify(state)!==lastWritten; /* changes that didn't reach the server before the page closed */
+const setBase=body=>{lastWritten=body;try{localStorage.setItem(LS+'-base',body)}catch(e){}};
 /* Keep room for Teto and her chat from the start, so the list doesn't jump when she arrives. Given back if we can't connect */
 let met=false; /* have we reached the server since the page opened? */
 const tetoRoom=on=>{if(!met)$('#teto').hidden=$('#chat').hidden=!on};
@@ -257,15 +260,19 @@ async function api(method,body){
   const r=await fetch('/api/state',{method,headers:JSON_TYPE,body:body?JSON.stringify(body):undefined});
   if(r.status===401){askPass();throw new Error('auth')}
   if(!r.ok)throw new Error('http '+r.status);return r.json()}
-function save(){try{localStorage.setItem(LS,JSON.stringify(state))}catch(e){}pending=true;clearTimeout(saveT);saveT=setTimeout(push,600)}
-async function push(){const body=JSON.stringify(state);
-  try{await api('PUT',JSON.parse(body));lastWritten=body;pending=false;setTimeout(pull,1500);$('#sync').textContent='Saved to your server. Discord reminders skip anything you tick here.'}
+function save(){edits++;try{localStorage.setItem(LS,JSON.stringify(state))}catch(e){}pending=true;clearTimeout(saveT);saveT=setTimeout(push,600)}
+async function push(){const body=JSON.stringify(state),mine=edits;
+  try{const d=await api('PUT',{...state,base:lastWritten?JSON.parse(lastWritten):null});
+    if(edits!==mine)setBase(body); /* you changed more meanwhile: that is saved next */
+    else{const got=JSON.stringify({habits:d.habits,done:d.done||{}});setBase(got);pending=false;if(got!==body){state=JSON.parse(got);try{localStorage.setItem(LS,got)}catch(e){}render()}}
+    setTimeout(pull,1500);$('#sync').textContent='Saved to your server. Discord reminders skip anything you tick here.'}
   catch(e){if(e.message!=='auth')$('#sync').textContent='Could not reach your server; kept on this device and will retry.';setTimeout(()=>{if(pending)push()},15000)}}
-async function pull(){if(pending||!inside)return;
+async function pull(){if(pending||!inside)return;const mine=edits;
   try{const d=await api('GET');takeModes(d.modes);if(d.name)MASTER=d.name;$('#logout').hidden=false;if(!met){met=true;pullReadings();loadTeto()}$('#chat').hidden=false;if(d&&d.wakelog&&JSON.stringify(d.wakelog)!==JSON.stringify(WOKE)){WOKE=d.wakelog;render()}if(d&&d.tz&&d.tz!==TZ){TZ=d.tz;try{localStorage.setItem(LS+'-tz',TZ)}catch(e){}lastDay=today();render()}
-    if(d&&Array.isArray(d.habits)){const local=state.habits.length;
-      if(!d.habits.length&&local){save();return}
-      const body=JSON.stringify({habits:d.habits,done:d.done||{}});if(body!==lastWritten){state=JSON.parse(body);lastWritten=body;try{localStorage.setItem(LS,body)}catch(e){}render()}}
+    if(edits!==mine)return; /* you ticked something while this was on its way: that gets saved, not overwritten */
+    if(d&&Array.isArray(d.habits)){
+      if(!d.habits.length&&state.habits.length&&!lastWritten){save();return} /* habits from before you connected */
+      const body=JSON.stringify({habits:d.habits,done:d.done||{}});if(body!==lastWritten){state=JSON.parse(body);setBase(body);try{localStorage.setItem(LS,body)}catch(e){}render()}}
     $('#sync').textContent='Saved to your server. Discord reminders skip anything you tick here.'}
   catch(e){tetoRoom(false);if(e.message!=='auth')$('#sync').textContent='Could not reach your server; showing the copy on this device.'}}
 function askPass(why=''){inside=false;try{localStorage.removeItem(LS+'-in')}catch(e){}
@@ -273,14 +280,14 @@ function askPass(why=''){inside=false;try{localStorage.removeItem(LS+'-in')}catc
   if(why||was)f.querySelector('.missed').textContent=why||'This is the passcode you chose in config.js. It keeps your habits private.';if(was)$('#passin').focus()}
 async function login(passcode){
   try{const r=await fetch('/api/login',{method:'POST',headers:JSON_TYPE,body:JSON.stringify({passcode})});
-    if(r.ok){inside=true;setJ(LS+'-in',true);pending=false;$('#v-pass').hidden=true;$('#passin').value='';await pull();return}
+    if(r.ok){inside=true;setJ(LS+'-in',true);$('#v-pass').hidden=true;$('#passin').value='';if(pending&&lastWritten)await push();else pending=false;await pull();return}
     const j=await r.json().catch(()=>({}));askPass(r.status===401?'That passcode didn\'t match the one in config.js. Type it again exactly, capitals included.':j.error||'That didn\'t work. Try again in a moment.')}
   catch(e){askPass('Could not reach your server. Check your connection and try again.')}}
 /* Log out on this device: your habits stay on the server, the copy here goes */
 async function logout(){if(pending){clearTimeout(saveT);await push()}
   if(pending&&!confirm('Your last change isn\'t saved yet and would be lost. Log out anyway?'))return;
   await fetch('/api/logout',{method:'POST'}).catch(()=>{});
-  try{for(const k of['','-in','-readings','-modes','-session'])localStorage.removeItem(LS+k);sessionStorage.removeItem(LS+'-talk')}catch(e){}location.reload()}
+  try{for(const k of['','-base','-in','-readings','-modes','-session'])localStorage.removeItem(LS+k);sessionStorage.removeItem(LS+'-talk')}catch(e){}location.reload()}
 $('#v-pass').onsubmit=async e=>{e.preventDefault();const b=$('#v-pass button');if(b.disabled)return;b.disabled=true;await login($('#passin').value.trim());b.disabled=false};
 addEventListener('visibilitychange',()=>{if(!document.hidden)pull()});
 setInterval(pull,60000);
@@ -504,5 +511,5 @@ let lastDay=today();setInterval(()=>{if(today()!==lastDay){lastDay=today();rende
 setupWeb();
 /* Before v1.7 the passcode itself was kept here: use it one last time, then forget it */
 const oldPass=getJ(LS+'-pass','');try{localStorage.removeItem(LS+'-pass')}catch(e){}
-if(oldPass)login(oldPass);else if(inside)pull();else askPass();
+if(oldPass)login(oldPass);else if(inside)pending?push().then(pull):pull();else askPass();
 }

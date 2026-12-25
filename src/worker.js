@@ -1,8 +1,9 @@
 // Cloudflare Worker: serves the app (from /public), stores your habits in KV,
 // answers your Discord bot's slash commands and buttons (at /discord),
 // and every minute sends Discord reminders for habits you haven't ticked yet.
-import { dueReminders, validState, dueSummary, newlyDone, doneData, progress, streak, ensureWakeHabit, dueWake } from "./habits.js";
-import { loadState, saveState, now, timeZone, sendDiscord, handleInteraction, loadOneoffs, clock } from "./discord.js";
+import { skippedMinutes, dueReminders, validState, dueSummary, newlyDone, doneData, progress, streak, ensureWakeHabit, dueWake } from "./habits.js";
+import { now, timeZone, sendDiscord, handleInteraction, loadOneoffs, clock } from "./discord.js";
+import { Keeper, loadState, saveState, changeState, restoreBackup } from "./keeper.js";
 import { morningData, awakeData, logWake, unlogWake, loadWakeLog } from "./wake.js";
 import { dream } from "./dream.js";
 import { testModel } from "./modeltest.js";
@@ -22,11 +23,12 @@ const json = (data, status = 200, extra = {}) => new Response(JSON.stringify(dat
 const wakeNags = (env) => String(env.WAKE_NAGS ?? "15,30,60").split(",").map(Number).filter((n) => n > 0).sort((a, b) => a - b);
 
 async function runReminders(env) {
+  await restoreBackup(env).catch((e) => console.log("putting the backup back failed:", e.message));
   let state = await loadState(env);
-  const today = now(env);
+  const today = { ...now(env), jumped: skippedMinutes(timeZone(env)) };
   // The "Wake up" habit follows WAKE_TIME (created the first time; "" leaves it alone).
   const wake = ensureWakeHabit(state, env.WAKE_TIME ?? "07:00", today.date);
-  if (wake.changed) { state = wake.state; await saveState(env, state); }
+  if (wake.changed) state = await saveState(env, wake.state, state);
   const sentKey = `sent:${today.date}`;
   const sent = (await env.HABITS.get(sentKey, "json")) || [];
   const oneoffs = await loadOneoffs(env);
@@ -91,11 +93,10 @@ async function api(request, env, ctx, url) {
   if (url.pathname === "/api/state" && request.method === "PUT") {
     const body = await request.json().catch(() => null);
     if (!validState(body)) return json({ error: "invalid data" }, 400);
-    const old = await env.HABITS.get("state", "json");
-    const fresh = { habits: body.habits, done: body.done || {} };
-    await saveState(env, fresh);
+    // The page also sends the list it started from (base), so only what you changed there is saved.
+    const { before: old, after: fresh } = await changeState(env, { habits: body.habits, done: body.done || {} }, validState(body.base) ? body.base : null);
     // Tell Discord about habits you just ticked today (turn off with NOTIFY_ON_DONE = "false").
-    if (String(env.NOTIFY_ON_DONE ?? "true") !== "false" && old) {
+    if (String(env.NOTIFY_ON_DONE ?? "true") !== "false") {
       const { date } = now(env);
       const ticked = newlyDone(old, fresh, date);
       // Unticking "Wake up" in the app forgets today's check-in, so the next tick logs the real time.
@@ -107,7 +108,7 @@ async function api(request, env, ctx, url) {
         return sendDiscord(env, "done", doneData(fresh, h, date));
       }).map((p) => p.catch(() => {}))));
     }
-    return json({ ok: true });
+    return json({ ok: true, habits: fresh.habits, done: fresh.done });
   }
   // The chat box in the web app. She can do things from here; the conversation itself stays in the open tab.
   if (url.pathname === "/api/chat" && request.method === "POST") {
@@ -158,7 +159,7 @@ async function api(request, env, ctx, url) {
   }
   // Model tryouts (npm run model-test): one model per request, pretend data only.
   if (url.pathname === "/api/model-test" && request.method === "POST") {
-    const { model } = await request.json().catch(() => ({}));
+    const { model } = (await request.json().catch(() => null)) || {};
     if (!/^(@(cf|hf)\/[\w.\/-]+|claude-[a-z0-9-]+)$/.test(model || "") && !readyApis(env).some((a) => a.model === model)) return json({ error: "give a Workers AI or Claude model id, or one from your apis list" }, 400);
     if (!env.AI) return json({ error: "AI binding missing" }, 500);
     return json(await testModel(env, model));
@@ -169,6 +170,8 @@ async function api(request, env, ctx, url) {
   }
   return json({ error: "not found" }, 404);
 }
+
+export { Keeper }; // Cloudflare starts it by this name (wrangler.jsonc, durable_objects)
 
 export default {
   async fetch(request, rawEnv, ctx) {

@@ -1,10 +1,11 @@
 // Everything that talks to Discord: sending messages (bot or webhook) and answering
 // slash commands and button presses (the "Interactions Endpoint" at /discord).
 import {
-  localNow, todayList, progress, doneData, findHabit, setDone, addHabit, removeHabit, monthReport, weekReport, parseWhen, wokeAt,
+  localNow, todayList, progress, doneData, findHabit, setDone, addHabit, removeHabit, monthReport, weekReport, parseWhen, whenAt, wokeAt,
 } from "./habits.js";
 import { buildPayload } from "./messages.js";
 import { withLine } from "./ai.js";
+import { loadState, saveState } from "./keeper.js";
 import { logWake, unlogWake, loadWakeLog, awakeData } from "./wake.js";
 import { pickImage } from "./vision.js";
 import { chat } from "./chat.js";
@@ -19,8 +20,7 @@ const privateMoney = (env) => String(env.DISCORD_PRIVATE_MONEY ?? "true") !== "f
 const snoozeMinutes = (env) => Math.max(1, Number(env.SNOOZE_MINUTES) || 10);
 
 // ── Saved data ───────────────────────────────────────────────────────────────
-export const loadState = async (env) => (await env.HABITS.get("state", "json")) || { habits: [], done: {} };
-export const saveState = (env, state) => env.HABITS.put("state", JSON.stringify(state));
+export { loadState, saveState };
 export const timeZone = (env) => env.TIMEZONE || "UTC";
 export const now = (env, at) => localNow(timeZone(env), at);
 
@@ -239,8 +239,7 @@ export async function handleInteraction(request, env, ctx) {
       // "I'm awake" under the morning brief or a wake-up nag.
       if (doneToday.has(id)) followup(env, ctx, i, "oops", { text: "You already told me you're awake. I heard you the first time." }, true);
       else {
-        const fresh = setDone(state, id, date, true);
-        await saveState(env, fresh);
+        const fresh = await saveState(env, setDone(state, id, date, true), state);
         const t = now(env);
         const log = await logWake(env, t.date, t.minutes);
         followup(env, ctx, i, "awake", awakeData(fresh, t, log), false);
@@ -248,8 +247,7 @@ export async function handleInteraction(request, env, ctx) {
     } else if (action === "done") {
       if (doneToday.has(id)) followup(env, ctx, i, "oops", { text: `**${habit.name}** is already ticked today.` }, true);
       else {
-        const fresh = setDone(state, id, date, true);
-        await saveState(env, fresh);
+        const fresh = await saveState(env, setDone(state, id, date, true), state);
         followup(env, ctx, i, "done", doneData(fresh, habit, date), false);
       }
     } else if (action === "snooze") {
@@ -282,8 +280,7 @@ export async function handleInteraction(request, env, ctx) {
         const h = findHabit(state, opt("habit"));
         if (!h) return oops(env, `I can't find a habit called "${opt("habit")}". Try \`/today\` to see them.`);
         if (doneToday.has(h.id)) return oops(env, `**${h.name}** is already ticked today.`);
-        const fresh = setDone(state, h.id, date, true);
-        await saveState(env, fresh);
+        const fresh = await saveState(env, setDone(state, h.id, date, true), state);
         if (h.wake) {
           const t = now(env);
           const log = await logWake(env, t.date, t.minutes);
@@ -295,21 +292,20 @@ export async function handleInteraction(request, env, ctx) {
         const h = findHabit(state, opt("habit"));
         if (!h) return oops(env, `I can't find a habit called "${opt("habit")}".`);
         if (!doneToday.has(h.id)) return oops(env, `**${h.name}** isn't ticked today.`);
-        const fresh = setDone(state, h.id, date, false);
-        await saveState(env, fresh);
+        const fresh = await saveState(env, setDone(state, h.id, date, false), state);
         if (h.wake) await unlogWake(env, date);
         return reply(env, "undone", { name: h.name, ...progress(fresh, date) });
       }
       case "add": {
         const r = addHabit(state, opt("name"), opt("time"), date);
         if (r.error) return oops(env, r.error);
-        await saveState(env, r.state);
+        await saveState(env, r.state, state);
         return reply(env, "added", r.habit);
       }
       case "remove": {
         const h = findHabit(state, opt("habit"));
         if (!h) return oops(env, `I can't find a habit called "${opt("habit")}".`);
-        await saveState(env, removeHabit(state, h.id));
+        await saveState(env, removeHabit(state, h.id), state);
         return reply(env, "removed", h);
       }
       case "week":
@@ -323,7 +319,7 @@ export async function handleInteraction(request, env, ctx) {
         if (!text) return oops(env, "What should I remind you about?");
         const oneoffs = await loadOneoffs(env);
         if (oneoffs.length >= 25) return oops(env, "You already have 25 reminders waiting. Cancel some with `/reminders`.");
-        const at = Date.now() + when.inMinutes * 60_000;
+        const at = whenAt(when, timeZone(env));
         oneoffs.push({ id: "r" + Date.now().toString(36), at, text });
         await env.HABITS.put("oneoffs", JSON.stringify(oneoffs));
         return reply(env, "reminderset", { text, time: clock(env, new Date(at)), tomorrow: now(env, new Date(at)).date !== date });

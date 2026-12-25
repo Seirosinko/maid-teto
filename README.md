@@ -289,13 +289,13 @@ npx wrangler kv key get memory --binding HABITS --remote > backup-memory.json
 Use Command Prompt for this, not PowerShell, which can save the file in a way that doesn't load again. The files are private.
 If she hasn't saved a memory yet, the second command says it can't find anything.
 
-**Put a backup back.** This replaces what's online now:
+**Put a backup back.** This replaces what's online now. Your habits are back within two minutes:
 
 ```
-npx wrangler kv key put state --path backup-habits.json --binding HABITS --remote
+npx wrangler kv key put restore --path backup-habits.json --binding HABITS --remote
 ```
 
-For her memory, use `memory` and `backup-memory.json` instead.
+For her memory, use `memory` instead of `restore`, and `backup-memory.json`.
 
 **Update to a newer version.** Make a backup, download the new version into a new folder, and copy your `config.js` into it. Then run `npm install` and
 `npm run deploy`. Your habits stay, because they're in your storage at Cloudflare. If you use the bot, also run `npm run register`.
@@ -305,6 +305,8 @@ For her memory, use `memory` and `backup-memory.json` instead.
 ```
 npx wrangler rollback
 ```
+
+It can't go back to a version from before 26 December 2026, because the way your habits are saved changed then.
 
 **Remove Teto.** `npx wrangler delete` takes the app offline. Your habits are still in your storage then: to delete those too, open
 **Storage & databases** > **KV** in the Cloudflare dashboard, and delete the one that ends in `-habits`.
@@ -333,7 +335,9 @@ nobody can read back. The scripts make two more private files from it, `wrangler
 
 - **Never share `config.js`**, or `.dev.vars` and `wrangler.jsonc`, which are made from it. Think of backups, screenshots, and chats with an AI too.
 - **Putting your copy on GitHub?** Use Git, not drag and drop on the website, because only Git leaves your private files out. Your commits are
-  checked too: one with a key in it is stopped. `npm run check` looks through everything.
+  checked too: one with a key, a backup, a copy of `config.js`, the 3D model or an email address in it is stopped. `npm run check` looks through
+  everything. It knows many kinds of keys, but not all of them, so look at what you share yourself too.
+- **Your email address** is in every commit you make. To hide it, turn on **Keep my email addresses private** at https://github.com/settings/emails
 - **A key got out?** Make a new one on that website (Discord: **Reset Token**, or delete the webhook), put it in `config.js` and run `npm run deploy`.
   Deleting the file or the message isn't enough.
 - **Lost a phone?** Change `passcode` and run `npm run deploy`. That logs out every device. To leave one device, use **Log out** on the Habits tab.
@@ -348,6 +352,7 @@ nobody can read back. The scripts make two more private files from it, `wrangler
 | `config.example.js` | Template for your settings and keys (`config.js`). |
 | `public/` | The web app. `index.html` is the page, `app.js` what it does, `teto*.js` is 3D Teto and her moves. |
 | `src/worker.js` | The "server": saves your habits, answers the app and Discord, checks for reminders every minute. |
+| `src/keeper.js` | Keeps your habits in order when the app and Discord change them at the same moment. |
 | `src/login.js` | Your passcode: logging in, and slowing down people who guess. |
 | `src/habits.js` | The rules: which habit is due, streaks, progress. Plain JavaScript. |
 | `src/discord.js`, `messages.js`, `commands.js` | Talking to Discord, how her messages look, the slash commands. |

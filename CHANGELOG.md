@@ -55,6 +55,12 @@ Settings you can really customize, with arrays and on/off switches. **Your old `
 - **New README:** needed steps first, extras after, and help for backups, updates and common problems. GitHub also runs the automatic checks.
 
 **Fixes**
+- **No more lost ticks.** A tick from Discord stays when a page that hasn't refreshed yet saves something else, and buttons pressed at the same moment
+  all count. Only what you changed is saved now, one change at a time (`src/keeper.js`, a Cloudflare Durable Object, free). Changes you
+  make without internet are also sent later if you closed the page meanwhile. Putting a backup back works differently now, see the README.
+- **Reminders and clock changes:** "remind me at 08:00" rings at 08:00, also if the clocks change that night. A habit in the hour that's skipped isn't missed.
+- **The check before a commit finds more:** copies of `config.js` and backups under any name, archives and 3D models, email addresses, folders with your
+  name, more kinds of keys, and files PowerShell saved. It's switched on by `npm install` now.
 - Asking her to forget something by a loose word no longer erases every memory with that word. If more than one fits, she keeps them and asks which.
 - A habit you tick in the app while she's still thinking about a `/teto` message is no longer lost.
 - `dailyLimit` now also counts other Claude models, with the `price` you give them.

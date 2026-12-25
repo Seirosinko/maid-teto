@@ -54,6 +54,7 @@ export function write(made) {
   writeFileSync(".dev.vars", devVars(made.secrets), { mode: 0o600 });
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] || "").href) {
+if (import.meta.url === pathToFileURL(process.argv[1] || "").href && process.argv.includes("--guard")) guardCommits(); // after npm install
+else if (import.meta.url === pathToFileURL(process.argv[1] || "").href) {
   try { await setup(); } catch (e) { console.error("\n" + e.message + "\n"); process.exitCode = 1; }
 }

@@ -227,7 +227,7 @@ test("reads the AI's answer, object or string, and strips pings", () => {
 });
 
 test("chat actions go through the normal rules", async () => {
-  const env = memKV();
+  const env = memKV({ state });
   const now = { date: "2026-12-07", minutes: 600 };
   const r = await runActions(env, state, now, [
     { type: "tick", habit: "drink water" }, { type: "tick", habit: "Walk" }, { type: "tick", habit: "Nope" },
@@ -253,7 +253,7 @@ test("a tick from the app while she was thinking isn't lost", async () => {
 });
 
 test("chat: answers, keeps short history, falls back when JSON fails", async () => {
-  const env = memKV();
+  const env = memKV({ state });
   const seen = [];
   env.AI = { run: async (m, input) => { seen.push(input); return { response: { reply: "hmph, fine. ticked.", actions: [{ type: "tick", habit: "Journal" }] } }; } };
   const now = { date: "2026-12-07", minutes: 600 };
