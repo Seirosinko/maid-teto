@@ -1,6 +1,6 @@
 # Maid Teto
 
-A personal digital maid with a tsundere maid persona (since Teto is tsundere canonically). Maid Teto messages you on Discord when it's time
+A personal digital maid with a tsundere maid persona (since Kasane Teto is tsundere canonically). Maid Teto messages you on Discord when it's time
 for a task, and gets grumpy if you ignore her. She counts your streaks, writes down what you read and spend in Notion, reviewing and evaluating your habits, and you can chat with her.
 In the web app she stands next to your list in 3D.
 
