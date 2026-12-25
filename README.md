@@ -180,10 +180,12 @@ database's settings: **Manage data sources** > **⋯** > **Copy data source ID**
 
 ## Step 5: Teto in 3D (optional)
 
-Her 3D model isn't in this project, because it isn't ours to share. The app works without it.
+Her 3D model was made by Jomo (Jomomonogm), and it isn't ours to share, so you download it from the maker's page. You don't have to build or
+change anything: it's one download and one command. The app works without it.
 
-1. **Download the model** "Kasane Teto Synth V" (an MMD model) by Jomo, and read its terms.
-2. **Unzip it into a folder called `teto-model`** inside this folder. It may be a few folders deep, as long as the file `Kasane Teto SV.pmx` is in there.
+1. **Download the model** from https://bowlroll.net/file/303921 (press **Download**), and read the `readme.txt` that comes with it.
+2. **Unpack it into a new folder called `teto-model`** inside this folder. It may be a few folders deep, as long as the file `Kasane Teto SV.pmx` is in there.
+   It's a `.rar` file: an up-to-date Windows 11 can open it, and for older Windows you need a program like [7-Zip](https://www.7-zip.org).
 3. **Add her to your app.** For your online app:
    ```
    npm run teto-model

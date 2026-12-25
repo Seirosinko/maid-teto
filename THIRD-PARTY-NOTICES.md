@@ -38,7 +38,8 @@ from it, and marked there. https://github.com/wusaki0723/Aelios
 
 - **Kasane Teto** © TWINDRILL. This is an unofficial fan project. If you use her, follow the character terms of
   TWINDRILL and AH-Software (https://kasaneteto.jp/).
-- **3D model** "Kasane Teto Synth V" by Jomo, outfit design by Sakauchi Waka. Not in this repository.
+- **3D model** "Kasane Teto Synth V" by Jomo, outfit design by Sakauchi Waka. Not in this repository:
+  https://bowlroll.net/file/303921
   Its readme allows use within the TWINDRILL and AH-Software terms.
 - **Klee One** font, loaded from Google Fonts by the web app.
 - **Wikipedia**: her life story is read from the English article when the app runs (CC BY-SA 4.0).
